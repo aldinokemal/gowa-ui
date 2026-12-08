@@ -17,6 +17,7 @@ import { GroupDirectory } from '@/features/group/group-list'
 import { InfoFromLinkForm } from '@/features/group/info-from-link-form'
 import { JoinWithLinkForm } from '@/features/group/join-with-link-form'
 import type { MyGroup } from '@/api/group'
+import { useConnection } from '@/stores/connection'
 
 function HeaderDialog({
   trigger,
@@ -43,9 +44,23 @@ function HeaderDialog({
   )
 }
 
+function DeviceGroups() {
+  const [selected, setSelected] = useState<MyGroup | null>(null)
+  return (
+    <>
+      <GroupDirectory onSelect={setSelected} />
+      <GroupDetailSheet
+        key={selected?.jid}
+        group={selected}
+        onOpenChange={(open) => !open && setSelected(null)}
+      />
+    </>
+  )
+}
+
 export default function GroupsPage() {
   const deviceId = useSelectedDevice()
-  const [selected, setSelected] = useState<MyGroup | null>(null)
+  const connectionId = useConnection((state) => state.connectionId)
 
   return (
     <>
@@ -96,10 +111,7 @@ export default function GroupsPage() {
       {!deviceId ? (
         <DeviceGuard />
       ) : (
-        <>
-          <GroupDirectory onSelect={setSelected} />
-          <GroupDetailSheet group={selected} onOpenChange={(open) => !open && setSelected(null)} />
-        </>
+        <DeviceGroups key={JSON.stringify([connectionId, deviceId])} />
       )}
     </>
   )

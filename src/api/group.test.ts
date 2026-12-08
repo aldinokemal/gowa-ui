@@ -1,0 +1,85 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  exportParticipantsCsv,
+  getGroupInfo,
+  listMyGroups,
+  listParticipantRequests,
+  listParticipants,
+} from '@/api/group'
+import { http } from '@/lib/http'
+import { nextListOffset } from '@/lib/list-page'
+
+const device = 'office/b'
+const group = '123@g.us'
+const firstMember = { jid: '42@lid', phone_number: '62812', is_admin: true, is_super_admin: false }
+const request = { jid: '99@lid', requested_at: '2026-01-01T00:00:00Z', phone_number: '62813' }
+const paging = { limit: 25, offset: 25, total: 26 }
+
+function reply(body: unknown) {
+  return vi.spyOn(http, 'get').mockResolvedValue({ data: { results: body } })
+}
+
+afterEach(() => vi.restoreAllMocks())
+
+describe('group lists on v9 and v10', () => {
+  it('maps a complete v9 group roster to a summary and finishes after one page', async () => {
+    reply({
+      data: [{ JID: group, Name: 'Office', GroupCreated: '2026', Participants: [firstMember] }],
+    })
+    const page = await listMyGroups(device, 0)
+    expect(page.data).toEqual([
+      { jid: group, name: 'Office', created_at: '2026', participant_count: 1 },
+    ])
+    expect(nextListOffset(page)).toBeUndefined()
+  })
+
+  it('sends server search and the requested offset on the same device and retains the v10 page', async () => {
+    const row = { jid: group, name: 'Office', created_at: '2026', participant_count: 17 }
+    const get = reply({ data: [row], pagination: paging })
+    expect(await listMyGroups(device, 25, 'Office')).toEqual({ data: [row], pagination: paging })
+    expect(get).toHaveBeenCalledWith('/user/my/groups', {
+      params: { search: 'Office', offset: 25 },
+      headers: { 'X-Device-Id': 'office%2Fb' },
+    })
+  })
+
+  it('accepts both participant payloads and the v9 empty roster', async () => {
+    const get = reply({ participants: [firstMember], group_id: group, name: 'Office' })
+    expect(await listParticipants(group, device, 0)).toEqual({ data: [firstMember] })
+    get.mockResolvedValueOnce({ data: { results: { participants: null, group_id: group } } })
+    expect((await listParticipants(group, device, 0)).data).toEqual([])
+    get.mockResolvedValueOnce({
+      data: { results: { data: [firstMember], pagination: paging, group_id: group } },
+    })
+    expect(await listParticipants(group, device, 25)).toEqual({
+      data: [firstMember],
+      pagination: paging,
+    })
+    expect(get).toHaveBeenLastCalledWith('/group/participants', {
+      params: { group_id: group, offset: 25 },
+      headers: { 'X-Device-Id': 'office%2Fb' },
+    })
+  })
+
+  it('reads v9 join requests as an array and v10 requests as a page', async () => {
+    const get = reply([request])
+    expect(await listParticipantRequests(group, device, 0)).toEqual({ data: [request] })
+    get.mockResolvedValueOnce({ data: { results: { data: [request], pagination: paging } } })
+    expect(await listParticipantRequests(group, device, 25)).toEqual({
+      data: [request],
+      pagination: paging,
+    })
+  })
+
+  it('keeps detail fields and exports the whole group independently of paging', async () => {
+    const info = { JID: group, Topic: 'Current topic', IsLocked: true, IsAnnounce: true }
+    const get = reply(info)
+    expect(await getGroupInfo(group, device)).toEqual(info)
+    get.mockResolvedValueOnce({ data: new Blob(['participants']) })
+    await exportParticipantsCsv(group)
+    expect(get).toHaveBeenLastCalledWith('/group/participants/export', {
+      params: { group_id: group },
+      responseType: 'blob',
+    })
+  })
+})

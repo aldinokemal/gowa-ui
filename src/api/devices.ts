@@ -1,5 +1,6 @@
 import type { DeviceStatus, LoginQr, PairCode, RegistryDevice } from '@/api/types'
 import { http, results } from '@/lib/http'
+import { listPage, type ListPage } from '@/lib/list-page'
 
 export interface AddDevicePayload {
   device_id?: string
@@ -11,8 +12,13 @@ export interface AddDevicePayload {
 
 const enc = encodeURIComponent
 
-export async function listDevices(): Promise<RegistryDevice[]> {
-  return (await results<RegistryDevice[]>(http.get('/devices'))) ?? []
+export async function listDevices(offset = 0): Promise<ListPage<RegistryDevice>> {
+  const response = await results<RegistryDevice[] | ListPage<RegistryDevice> | null>(
+    http.get('/devices', { params: { limit: 25, offset } }),
+  )
+  if (response === null || Array.isArray(response)) return listPage(response)
+  if (!response?.pagination) throw new Error('Invalid pagination in device registry response')
+  return listPage(response.data, response.pagination)
 }
 
 export async function addDevice(payload: AddDevicePayload): Promise<RegistryDevice> {

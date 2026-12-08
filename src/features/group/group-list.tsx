@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useDeferredValue, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ChevronRight, LogOut, RefreshCw, Search, Users } from 'lucide-react'
 import { toast } from 'sonner'
@@ -21,7 +21,8 @@ import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useSelectedDevice } from '@/hooks/use-device-guard'
 import { toApiError } from '@/lib/api-error'
-import { usePrivateQuery } from '@/lib/private-query'
+import { useListPages } from '@/hooks/use-list-pages'
+import { ListMore } from '@/components/shared/list-more'
 import { formatDate } from '@/lib/format'
 
 /** Strip the @server suffix from a JID for compact display. */
@@ -35,36 +36,38 @@ export function GroupDirectory({ onSelect }: { onSelect: (group: MyGroup) => voi
   const [search, setSearch] = useState('')
   const [leaveTarget, setLeaveTarget] = useState<MyGroup | null>(null)
 
-  const {
-    data: groups,
-    isLoading,
-    isFetching,
-    error,
-    refetch,
-  } = usePrivateQuery({
+  const term = useDeferredValue(search.trim())
+  const all = useListPages({
     queryKey: ['groups', deviceId],
-    queryFn: listMyGroups,
+    queryFn: (offset) => listMyGroups(deviceId!, offset),
     enabled: !!deviceId,
   })
+  const paged = all.data?.pages[0]?.pagination !== undefined
+  const matches = useListPages({
+    queryKey: ['groups', deviceId, term],
+    queryFn: (offset) => listMyGroups(deviceId!, offset, term),
+    enabled: !!deviceId && paged && !!term,
+  })
+  const list = paged && term ? matches : all
+  const { isLoading, isFetching, error, refetch } = list
+  const needle = term.toLowerCase()
+  const groups =
+    !paged && needle
+      ? list.rows.filter(
+          (group) =>
+            group.name.toLowerCase().includes(needle) || group.jid.toLowerCase().includes(needle),
+        )
+      : list.rows
 
   const leave = useMutation({
     mutationFn: leaveGroup,
     onSuccess: () => {
-      toast.success(`Left ${leaveTarget?.Name || 'group'}`)
+      toast.success(`Left ${leaveTarget?.name || 'group'}`)
       setLeaveTarget(null)
       void queryClient.invalidateQueries({ queryKey: ['groups'] })
     },
     onError: (mutationError) => toast.error(toApiError(mutationError).message),
   })
-
-  const filtered = useMemo(() => {
-    if (!groups) return []
-    const term = search.trim().toLowerCase()
-    if (!term) return groups
-    return groups.filter(
-      (group) => group.Name.toLowerCase().includes(term) || group.JID.toLowerCase().includes(term),
-    )
-  }, [groups, search])
 
   return (
     <div className="flex flex-col gap-4">
@@ -84,7 +87,7 @@ export function GroupDirectory({ onSelect }: { onSelect: (group: MyGroup) => voi
         </Button>
       </div>
 
-      {error && (
+      {error && !list.isFetchNextPageError && (
         <Card className="border-destructive/50">
           <CardContent className="text-destructive py-4 text-sm">
             Failed to load groups: {toApiError(error).message}
@@ -99,7 +102,7 @@ export function GroupDirectory({ onSelect }: { onSelect: (group: MyGroup) => voi
         </div>
       )}
 
-      {groups && groups.length === 0 && (
+      {list.data && !term && groups.length === 0 && (
         <EmptyState
           icon={Users}
           title="No groups yet"
@@ -107,14 +110,14 @@ export function GroupDirectory({ onSelect }: { onSelect: (group: MyGroup) => voi
         />
       )}
 
-      {groups && groups.length > 0 && filtered.length === 0 && (
+      {list.data && term && groups.length === 0 && (
         <EmptyState icon={Search} title="No matches" hint={`Nothing matches "${search}".`} />
       )}
 
-      {filtered.length > 0 && (
+      {groups.length > 0 && (
         <div className="grid gap-3 sm:grid-cols-2">
-          {filtered.map((group) => (
-            <Card key={group.JID} className="card-lift cursor-pointer gap-0 py-0">
+          {groups.map((group) => (
+            <Card key={group.jid} className="card-lift cursor-pointer gap-0 py-0">
               <CardContent
                 className="flex items-center gap-3 p-4"
                 onClick={() => onSelect(group)}
@@ -128,20 +131,19 @@ export function GroupDirectory({ onSelect }: { onSelect: (group: MyGroup) => voi
                 }}
               >
                 <div className="bg-accent font-heading text-accent-foreground flex size-10 shrink-0 items-center justify-center rounded-full font-semibold">
-                  {(group.Name || '#').slice(0, 1).toUpperCase()}
+                  {(group.name || '#').slice(0, 1).toUpperCase()}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium">{group.Name || shortId(group.JID)}</p>
-                  <IdText value={shortId(group.JID)} />
+                  <p className="truncate font-medium">{group.name || shortId(group.jid)}</p>
+                  <IdText value={shortId(group.jid)} />
                   <p className="text-muted-foreground text-xs">
-                    {group.Participants?.length ?? group.ParticipantCount ?? 0} participants ·{' '}
-                    {formatDate(group.GroupCreated)}
+                    {group.participant_count} participants · {formatDate(group.created_at)}
                   </p>
                 </div>
                 <Button
                   variant="ghost"
                   size="icon"
-                  aria-label={`Leave ${group.Name || 'group'}`}
+                  aria-label={`Leave ${group.name || 'group'}`}
                   className="text-muted-foreground hover:text-destructive"
                   onClick={(event) => {
                     event.stopPropagation()
@@ -157,10 +159,12 @@ export function GroupDirectory({ onSelect }: { onSelect: (group: MyGroup) => voi
         </div>
       )}
 
+      <ListMore query={list} />
+
       <AlertDialog open={!!leaveTarget} onOpenChange={(open) => !open && setLeaveTarget(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Leave {leaveTarget?.Name || 'this group'}?</AlertDialogTitle>
+            <AlertDialogTitle>Leave {leaveTarget?.name || 'this group'}?</AlertDialogTitle>
             <AlertDialogDescription>
               You will be removed from the group. To rejoin you will need a new invite.
             </AlertDialogDescription>
@@ -168,7 +172,7 @@ export function GroupDirectory({ onSelect }: { onSelect: (group: MyGroup) => voi
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
-              onClick={() => leaveTarget && leave.mutate({ group_id: leaveTarget.JID })}
+              onClick={() => leaveTarget && leave.mutate({ group_id: leaveTarget.jid })}
               className="bg-destructive hover:bg-destructive/90 text-white"
             >
               Leave

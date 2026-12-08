@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Smartphone } from 'lucide-react'
 import { EmptyState } from '@/components/shared/empty-state'
 import { PageHeader } from '@/components/shared/page-header'
+import { ListMore } from '@/components/shared/list-more'
 import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { CreateDeviceDialog } from '@/features/devices/create-device-dialog'
@@ -13,7 +14,8 @@ import { toApiError } from '@/lib/api-error'
 import type { RegistryDevice } from '@/api/types'
 
 export default function DashboardPage() {
-  const { data: devices, isLoading, error } = useDevices()
+  const query = useDevices()
+  const { data, rows: devices, isLoading, error } = query
   const [qrDevice, setQrDevice] = useState<RegistryDevice | null>(null)
   const [codeDevice, setCodeDevice] = useState<RegistryDevice | null>(null)
 
@@ -25,7 +27,7 @@ export default function DashboardPage() {
         actions={<CreateDeviceDialog />}
       />
 
-      {error && (
+      {error && !query.isFetchNextPageError && (
         <Card className="border-destructive/50">
           <CardContent className="text-destructive py-4 text-sm">
             Failed to load devices: {toApiError(error).message}
@@ -40,7 +42,7 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {devices && devices.length === 0 && (
+      {data && !error && devices.length === 0 && (
         <EmptyState
           icon={Smartphone}
           title="No devices yet"
@@ -48,7 +50,7 @@ export default function DashboardPage() {
         />
       )}
 
-      {devices && devices.length > 0 && (
+      {devices.length > 0 && (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {devices.map((device) => (
             <DeviceCard
@@ -60,6 +62,8 @@ export default function DashboardPage() {
           ))}
         </div>
       )}
+
+      <ListMore query={query} label="Load more devices" />
 
       <LoginQrDialog device={qrDevice} onOpenChange={(open) => !open && setQrDevice(null)} />
       <LoginCodeDialog device={codeDevice} onOpenChange={(open) => !open && setCodeDevice(null)} />

@@ -7,12 +7,11 @@ import {
   UserPlus,
   type LucideIcon,
 } from 'lucide-react'
-import { getGroupInfo, type GroupInfo } from '@/api/group'
+import type { GroupInfo } from '@/api/group'
 import { IdText } from '@/components/shared/id-text'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { toApiError } from '@/lib/api-error'
-import { usePrivateQuery } from '@/lib/private-query'
 import { formatDate, formatDay, isZeroTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
@@ -111,13 +110,15 @@ function flagBadges(info: GroupInfo) {
   return flags
 }
 
-export function GroupOverview({ groupJid }: { groupJid: string }) {
-  const { data, isLoading, error } = usePrivateQuery({
-    queryKey: ['group-info', groupJid],
-    queryFn: () => getGroupInfo({ group_id: groupJid }),
-    enabled: !!groupJid,
-  })
-
+export function GroupOverview({
+  data,
+  isLoading,
+  error,
+}: {
+  data?: GroupInfo
+  isLoading: boolean
+  error: Error | null
+}) {
   if (isLoading) {
     return (
       <div className="flex flex-col gap-4">

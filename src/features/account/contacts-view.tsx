@@ -1,27 +1,28 @@
 import { listContacts } from '@/api/user'
 import { Skeleton } from '@/components/ui/skeleton'
-import { useSelectedDevice } from '@/hooks/use-device-guard'
 import { toApiError } from '@/lib/api-error'
-import { usePrivateQuery } from '@/lib/private-query'
+import { useListPages } from '@/hooks/use-list-pages'
+import { ListMore } from '@/components/shared/list-more'
 
-export function ContactsView() {
-  const device = useSelectedDevice()
-  const { data, isLoading, error } = usePrivateQuery({
+export function ContactsView({ device }: { device: string }) {
+  const query = useListPages({
     queryKey: ['contacts', device],
-    queryFn: listContacts,
-    enabled: !!device,
+    queryFn: (offset) => listContacts(device, offset),
   })
 
-  if (isLoading) return <Skeleton className="h-32" />
-  if (error) return <p className="text-destructive text-sm">{toApiError(error).message}</p>
+  if (query.isLoading) return <Skeleton className="h-32" />
+  if (query.error && !query.data)
+    return <p className="text-destructive text-sm">{toApiError(query.error).message}</p>
 
-  const contacts = data?.data ?? []
+  const contacts = query.rows
   if (contacts.length === 0)
     return <p className="text-muted-foreground text-sm">No contacts synced.</p>
 
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-muted-foreground text-xs">{contacts.length} contacts</p>
+      <p className="text-muted-foreground text-xs">
+        {query.data?.pages[0]?.pagination?.total ?? contacts.length} contacts
+      </p>
       <ul className="max-h-72 divide-y overflow-y-auto rounded-md border">
         {contacts.map((contact) => (
           <li
@@ -35,6 +36,7 @@ export function ContactsView() {
           </li>
         ))}
       </ul>
+      <ListMore query={query} />
     </div>
   )
 }

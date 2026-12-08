@@ -17,7 +17,10 @@ import { SetLockedForm } from '@/features/group/set-locked-form'
 import { SetNameForm } from '@/features/group/set-name-form'
 import { SetPhotoForm } from '@/features/group/set-photo-form'
 import { SetTopicForm } from '@/features/group/set-topic-form'
-import type { MyGroup } from '@/api/group'
+import { getGroupInfo, type MyGroup } from '@/api/group'
+import { useSelectedDevice } from '@/hooks/use-device-guard'
+import { usePrivateQuery } from '@/lib/private-query'
+import { toApiError } from '@/lib/api-error'
 
 function SettingsSection({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -35,13 +38,19 @@ export function GroupDetailSheet({
   group: MyGroup | null
   onOpenChange: (open: boolean) => void
 }) {
-  const groupJid = group?.JID ?? ''
+  const groupJid = group?.jid ?? ''
+  const device = useSelectedDevice()
+  const info = usePrivateQuery({
+    queryKey: ['group-info', device, groupJid],
+    queryFn: () => getGroupInfo(groupJid, device!),
+    enabled: !!device && !!groupJid,
+  })
 
   return (
     <Sheet open={!!group} onOpenChange={onOpenChange}>
       <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-xl">
         <SheetHeader>
-          <SheetTitle className="truncate pr-8">{group?.Name || 'Group'}</SheetTitle>
+          <SheetTitle className="truncate pr-8">{group?.name || 'Group'}</SheetTitle>
           <SheetDescription asChild>
             <IdText value={groupJid} />
           </SheetDescription>
@@ -56,7 +65,7 @@ export function GroupDetailSheet({
               </TabsList>
 
               <TabsContent value="overview" className="flex flex-col gap-6 pt-4">
-                <GroupOverview groupJid={groupJid} />
+                <GroupOverview data={info.data} isLoading={info.isLoading} error={info.error} />
                 <Separator />
                 <SettingsSection title="Invite link">
                   <InviteLinkForm groupJid={groupJid} />
@@ -72,24 +81,37 @@ export function GroupDetailSheet({
               </TabsContent>
 
               <TabsContent value="settings" className="flex flex-col gap-6 pt-4">
-                <SettingsSection title="Name">
-                  <SetNameForm groupJid={groupJid} initialName={group.Name} />
-                </SettingsSection>
-                <Separator />
-                <SettingsSection title="Topic">
-                  <SetTopicForm groupJid={groupJid} initialTopic={group.Topic} />
-                </SettingsSection>
-                <Separator />
-                <SettingsSection title="Photo">
-                  <SetPhotoForm groupJid={groupJid} />
-                </SettingsSection>
-                <Separator />
-                <SettingsSection title="Permissions">
-                  <div className="flex flex-col gap-6">
-                    <SetAnnounceForm groupJid={groupJid} initialAnnounce={group.IsAnnounce} />
-                    <SetLockedForm groupJid={groupJid} initialLocked={group.IsLocked} />
-                  </div>
-                </SettingsSection>
+                {info.error && (
+                  <p className="text-destructive text-sm">{toApiError(info.error).message}</p>
+                )}
+                {info.isLoading && (
+                  <p className="text-muted-foreground text-sm">Loading group settings…</p>
+                )}
+                {info.data && (
+                  <>
+                    <SettingsSection title="Name">
+                      <SetNameForm groupJid={groupJid} initialName={info.data.Name} />
+                    </SettingsSection>
+                    <Separator />
+                    <SettingsSection title="Topic">
+                      <SetTopicForm groupJid={groupJid} initialTopic={info.data.Topic} />
+                    </SettingsSection>
+                    <Separator />
+                    <SettingsSection title="Photo">
+                      <SetPhotoForm groupJid={groupJid} />
+                    </SettingsSection>
+                    <Separator />
+                    <SettingsSection title="Permissions">
+                      <div className="flex flex-col gap-6">
+                        <SetAnnounceForm
+                          groupJid={groupJid}
+                          initialAnnounce={info.data.IsAnnounce}
+                        />
+                        <SetLockedForm groupJid={groupJid} initialLocked={info.data.IsLocked} />
+                      </div>
+                    </SettingsSection>
+                  </>
+                )}
               </TabsContent>
             </Tabs>
           </div>

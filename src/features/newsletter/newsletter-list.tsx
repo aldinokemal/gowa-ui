@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Loader2, MessageSquareText } from 'lucide-react'
 import { unfollowNewsletter, type NewsletterMetadata } from '@/api/newsletter'
 import { Button } from '@/components/ui/button'
+import { ListMore } from '@/components/shared/list-more'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useActionMutation } from '@/hooks/use-action-mutation'
 import { toApiError } from '@/lib/api-error'
@@ -11,13 +12,14 @@ import { useFollowedNewsletters } from '@/features/newsletter/channel'
 import { ChannelSummary } from '@/features/newsletter/channel-summary'
 
 export function NewsletterList() {
-  const { data, isLoading, error } = useFollowedNewsletters()
+  const query = useFollowedNewsletters()
+  const { rows: items, isLoading, error } = query
   const [openChannel, setOpenChannel] = useState<NewsletterMetadata | null>(null)
 
   if (isLoading) return <Skeleton className="h-24" />
-  if (error) return <p className="text-destructive text-sm">{toApiError(error).message}</p>
+  if (error && !query.data)
+    return <p className="text-destructive text-sm">{toApiError(error).message}</p>
 
-  const items = data?.data ?? []
   if (items.length === 0)
     return <p className="text-muted-foreground text-sm">No newsletters followed.</p>
 
@@ -28,6 +30,7 @@ export function NewsletterList() {
           <FollowedChannel key={item.id} channel={item} onOpen={() => setOpenChannel(item)} />
         ))}
       </ul>
+      <ListMore query={query} />
       <ChannelMessagesSheet
         channel={openChannel}
         onOpenChange={(open) => !open && setOpenChannel(null)}

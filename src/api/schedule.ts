@@ -39,8 +39,13 @@ export interface ScheduleList {
   pagination: Pagination
 }
 
-export function listSchedules(params: ScheduleListParams = {}): Promise<ScheduleList> {
-  return results<ScheduleList>(http.get('/send/schedules', { params }))
+export function listSchedules(params: ScheduleListParams, deviceId: string): Promise<ScheduleList> {
+  return results<ScheduleList>(
+    http.get('/send/schedules', {
+      params,
+      headers: { 'X-Device-Id': encodeURIComponent(deviceId) },
+    }),
+  )
 }
 
 function action(id: string, name: 'pause' | 'resume' | 'cancel'): Promise<void> {

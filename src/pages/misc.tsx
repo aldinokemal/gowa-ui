@@ -1,3 +1,4 @@
+import { useConnection } from '@/stores/connection'
 import { Compass, Newspaper, PhoneOff } from 'lucide-react'
 import { ActionCard } from '@/components/shared/action-card'
 import { PageHeader } from '@/components/shared/page-header'
@@ -11,6 +12,7 @@ import { DeviceGuard, useSelectedDevice } from '@/hooks/use-device-guard'
 
 export default function MiscPage() {
   const device = useSelectedDevice()
+  const connectionId = useConnection((state) => state.connectionId)
 
   return (
     <div className="flex flex-col gap-4">
@@ -22,7 +24,7 @@ export default function MiscPage() {
       {!device ? (
         <DeviceGuard />
       ) : (
-        <Tabs defaultValue="following">
+        <Tabs key={JSON.stringify([connectionId, device])} defaultValue="following">
           <TabsList>
             <TabsTrigger value="following">
               <Newspaper className="size-4" />

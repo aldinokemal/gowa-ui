@@ -203,13 +203,16 @@ function ScheduleTable({ device }: { device: string }) {
   const query = usePrivateQuery({
     queryKey: ['schedules', device, status, search, messageType, offset],
     queryFn: () =>
-      listSchedules({
-        status: status === 'all' ? undefined : status,
-        search: search || undefined,
-        message_type: messageType === 'all' ? undefined : messageType,
-        limit: PAGE_SIZE,
-        offset,
-      }),
+      listSchedules(
+        {
+          status: status === 'all' ? undefined : status,
+          search: search || undefined,
+          message_type: messageType === 'all' ? undefined : messageType,
+          limit: PAGE_SIZE,
+          offset,
+        },
+        device,
+      ),
     enabled: Boolean(device),
     refetchInterval: 10_000,
     placeholderData: keepPreviousData,
@@ -242,6 +245,7 @@ function ScheduleTable({ device }: { device: string }) {
 
   const rows = query.data?.data ?? []
   const total = query.data?.pagination.total ?? 0
+  const displayedOffset = query.data?.pagination.offset ?? offset
 
   return (
     <div className="flex flex-col gap-4">
@@ -353,7 +357,9 @@ function ScheduleTable({ device }: { device: string }) {
       {(total > PAGE_SIZE || offset > 0) && (
         <div className="flex items-center justify-between gap-2">
           <p className="text-muted-foreground text-sm">
-            {offset + 1}–{offset + rows.length} of {total}
+            {rows.length
+              ? `${displayedOffset + 1}–${displayedOffset + rows.length} of ${total}`
+              : `0 of ${total}`}
           </p>
           <div className="flex gap-2">
             <Button
@@ -368,7 +374,7 @@ function ScheduleTable({ device }: { device: string }) {
             <Button
               variant="outline"
               size="sm"
-              disabled={offset + PAGE_SIZE >= total}
+              disabled={query.isPlaceholderData || offset + PAGE_SIZE >= total}
               onClick={() => setOffset(offset + PAGE_SIZE)}
             >
               Next

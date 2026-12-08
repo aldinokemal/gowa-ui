@@ -34,9 +34,13 @@ import { trackedQueryFn } from '@/lib/private-query'
 import { rerootServerUrl } from '@/lib/url'
 import { useConnection } from '@/stores/connection'
 import { channelName } from '@/features/newsletter/channel'
+import { ListMore } from '@/components/shared/list-more'
+import {
+  CHANNEL_PAGE_SIZE,
+  olderMessagesBefore,
+  loadVisibleCounters,
+} from '@/features/newsletter/paging'
 import { LiveUpdatesSwitch } from '@/features/newsletter/live-updates'
-
-const PAGE_SIZE = 20
 
 export function ChannelMessagesSheet({
   channel,
@@ -72,14 +76,14 @@ function ChannelMessages({ newsletterId }: { newsletterId: string }) {
     queryKey,
     queryFn: ({ pageParam }) =>
       trackedQueryFn(connectionId, () =>
-        getNewsletterMessages({ newsletter_id: newsletterId, count: PAGE_SIZE, before: pageParam }),
+        getNewsletterMessages(
+          { newsletter_id: newsletterId, count: CHANNEL_PAGE_SIZE, before: pageParam },
+          device!,
+        ),
       )(),
-    enabled: connectionId !== null,
+    enabled: !!device && connectionId !== null,
     initialPageParam: undefined as number | undefined,
-    getNextPageParam: (last) =>
-      last.data.length < PAGE_SIZE
-        ? undefined
-        : Math.min(...last.data.map((message) => message.server_id)),
+    getNextPageParam: (last, _pages, before) => olderMessagesBefore(last, before),
   })
 
   const messages = (query.data?.pages.flatMap((page) => page.data) ?? []).sort(
@@ -87,22 +91,25 @@ function ChannelMessages({ newsletterId }: { newsletterId: string }) {
   )
 
   const refresh = useActionMutation(
-    (_: void) => {
-      // message-updates only takes a lower bound and returns at most 100, so aim it
-      // at the newest 100 posts rather than paging blindly.
-      const newest = messages.slice(0, 100)
-      return getNewsletterMessageUpdates({
-        newsletter_id: newsletterId,
-        after: Math.max(1, newest[newest.length - 1].server_id - 1),
-        // The maximum, so posts newer than the loaded ones can't crowd out loaded rows.
-        count: 100,
-      })
-    },
+    (_: void) =>
+      loadVisibleCounters(
+        messages.map((message) => message.server_id),
+        (after) =>
+          trackedQueryFn(connectionId, () =>
+            getNewsletterMessageUpdates(
+              {
+                newsletter_id: newsletterId,
+                after,
+                count: CHANNEL_PAGE_SIZE,
+              },
+              device!,
+            ),
+          )(),
+      ),
     {
-      successMessage: (result) => `Counters refreshed for ${result.data.length} messages`,
+      successMessage: (updates) => `Counters refreshed for ${updates.size} messages`,
       // Written into the cached pages, so a later refetch replaces them with newer counts.
-      onSuccess: (result) => {
-        const updates = new Map(result.data.map((message) => [message.server_id, message]))
+      onSuccess: (updates) => {
         queryClient.setQueryData<InfiniteData<NewsletterMessagesResponse>>(
           queryKey,
           (data) =>
@@ -148,7 +155,9 @@ function ChannelMessages({ newsletterId }: { newsletterId: string }) {
       </div>
 
       {query.isLoading && <Skeleton className="h-40" />}
-      {query.error && <p className="text-destructive text-sm">{toApiError(query.error).message}</p>}
+      {query.error && !query.isFetchNextPageError && (
+        <p className="text-destructive text-sm">{toApiError(query.error).message}</p>
+      )}
       {query.isSuccess && messages.length === 0 && (
         <p className="text-muted-foreground text-sm">No recent posts.</p>
       )}
@@ -159,18 +168,7 @@ function ChannelMessages({ newsletterId }: { newsletterId: string }) {
         ))}
       </ul>
 
-      {query.hasNextPage && (
-        <Button
-          variant="outline"
-          size="sm"
-          className="self-center"
-          disabled={query.isFetchingNextPage}
-          onClick={() => void query.fetchNextPage()}
-        >
-          {query.isFetchingNextPage && <Loader2 className="size-4 animate-spin" />}
-          Load older
-        </Button>
-      )}
+      <ListMore query={query} label="Load older" />
     </div>
   )
 }

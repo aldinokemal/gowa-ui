@@ -20,6 +20,7 @@ import { useSelectedDevice } from '@/hooks/use-device-guard'
 import { toApiError } from '@/lib/api-error'
 import { trackedQueryFn } from '@/lib/private-query'
 import { useConnection } from '@/stores/connection'
+import { directoryContinuation } from '@/features/newsletter/paging'
 import { ChannelSummary, FollowButton } from '@/features/newsletter/channel-summary'
 
 const VIEWS: DirectoryView[] = ['RECOMMENDED', 'TRENDING', 'POPULAR', 'NEW', 'FEATURED']
@@ -50,12 +51,17 @@ export function ChannelDirectory() {
     queryKey: ['newsletter-directory', device, params, connectionId],
     queryFn: ({ pageParam }) =>
       trackedQueryFn(connectionId, () =>
-        searchNewsletterDirectory({ ...params, cursor: pageParam }),
+        searchNewsletterDirectory({ ...params, limit: 25, cursor: pageParam }, device!),
       )(),
     initialPageParam: undefined as string | undefined,
-    getNextPageParam: (last) => (last.has_more ? last.next_cursor : undefined),
-    enabled: !!params && connectionId !== null,
+    getNextPageParam: (last, _pages, _cursor, cursors) =>
+      directoryContinuation(last, cursors).cursor,
+    enabled: !!params && !!device && connectionId !== null,
   })
+
+  const pages = query.data
+  const last = pages?.pages.at(-1)
+  const cursorError = pages && last && directoryContinuation(last, pages.pageParams).error
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault()
@@ -149,7 +155,12 @@ export function ChannelDirectory() {
       </form>
 
       {query.error && <p className="text-destructive text-sm">{toApiError(query.error).message}</p>}
-      {query.isSuccess && channels.length === 0 && (
+      {cursorError && (
+        <p role="alert" className="text-destructive text-sm">
+          {cursorError}
+        </p>
+      )}
+      {query.isSuccess && !query.hasNextPage && !cursorError && channels.length === 0 && (
         <p className="text-muted-foreground text-sm">No channels found.</p>
       )}
 

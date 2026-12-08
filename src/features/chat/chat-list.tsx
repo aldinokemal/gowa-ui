@@ -11,6 +11,7 @@ import { chatDisplayName } from '@/features/chat/display-name'
 import { formatDate, isZeroTime } from '@/lib/format'
 import { connectionPlaceholder, trackedQueryFn } from '@/lib/private-query'
 import { cn } from '@/lib/utils'
+import { toApiError } from '@/lib/api-error'
 import { useConnection } from '@/stores/connection'
 
 const PAGE_SIZE = 25
@@ -82,6 +83,10 @@ export function ChatList({
           <div className="flex justify-center p-6">
             <Loader2 className="text-muted-foreground size-5 animate-spin" />
           </div>
+        ) : query.isError ? (
+          <p role="alert" className="text-destructive p-4 text-sm">
+            {toApiError(query.error).message}
+          </p>
         ) : chats.length === 0 ? (
           <p className="text-muted-foreground p-6 text-center text-sm">No chats found</p>
         ) : (
@@ -130,7 +135,7 @@ export function ChatList({
           <Button
             variant="outline"
             size="sm"
-            disabled={offset + PAGE_SIZE >= total}
+            disabled={query.isPlaceholderData || offset + PAGE_SIZE >= total}
             onClick={() => setOffset(offset + PAGE_SIZE)}
           >
             Next

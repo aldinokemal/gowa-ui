@@ -166,7 +166,7 @@ export default function AccountPage() {
               <PrivacyView />
             </ActionCard>
             <ActionCard title="My contacts" description="Contacts synced to this device.">
-              <ContactsView />
+              <ContactsView device={device} />
             </ActionCard>
           </TabsContent>
           <TabsContent value="lookup" className="flex flex-col gap-4">
