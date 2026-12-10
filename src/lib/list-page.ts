@@ -13,12 +13,13 @@ export function listPage<T>(data: T[] | null, pagination?: Pagination): ListPage
   if (
     !pagination ||
     !Number.isSafeInteger(pagination.limit) ||
-    pagination.limit <= 0 ||
+    pagination.limit < 0 ||
     !Number.isSafeInteger(pagination.offset) ||
     pagination.offset < 0 ||
     !Number.isSafeInteger(pagination.total) ||
     pagination.total < 0 ||
-    data.length > pagination.limit ||
+    // limit 0: the server returned the whole list without a page size.
+    (pagination.limit > 0 && data.length > pagination.limit) ||
     (data.length === 0 && pagination.offset < pagination.total)
   )
     throw new Error('Invalid pagination in list response')

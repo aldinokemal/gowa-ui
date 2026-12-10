@@ -15,6 +15,12 @@ describe('offset lists', () => {
     expect(nextListOffset(listPage([], { limit: 25, offset: 26, total: 26 }))).toBeUndefined()
   })
 
+  it('accepts an unlimited v10 list (limit 0) as complete', () => {
+    const rows = Array.from({ length: 26 }, (_, i) => i)
+    expect(nextListOffset(listPage(rows, { limit: 0, offset: 0, total: 26 }))).toBeUndefined()
+    expect(() => listPage([], { limit: 0, offset: 0, total: 26 })).toThrow()
+  })
+
   it('rejects a page which cannot advance', () => {
     expect(() => listPage([], { limit: 25, offset: 0, total: 26 })).toThrow()
   })
