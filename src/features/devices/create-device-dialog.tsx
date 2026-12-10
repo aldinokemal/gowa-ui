@@ -25,6 +25,7 @@ export function CreateDeviceDialog() {
   const [deviceId, setDeviceId] = useState('')
   const [webhookUrl, setWebhookUrl] = useState('')
   const [webhookSecret, setWebhookSecret] = useState('')
+  const [proxyUrl, setProxyUrl] = useState('')
 
   const mutation = useMutation({
     mutationFn: addDevice,
@@ -36,6 +37,7 @@ export function CreateDeviceDialog() {
       setDeviceId('')
       setWebhookUrl('')
       setWebhookSecret('')
+      setProxyUrl('')
     },
     onError: (error) => toast.error(toApiError(error).message),
   })
@@ -46,6 +48,7 @@ export function CreateDeviceDialog() {
       device_id: deviceId.trim() || undefined,
       webhook_url: webhookUrl.trim() || undefined,
       webhook_secret: webhookSecret.trim() || undefined,
+      proxy_url: proxyUrl.trim() || undefined,
     })
   }
 
@@ -89,6 +92,17 @@ export function CreateDeviceDialog() {
               id="webhook-secret"
               value={webhookSecret}
               onChange={(event) => setWebhookSecret(event.target.value)}
+            />
+          </div>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="device-proxy">Proxy URL (optional, gowa v10+)</Label>
+            <Input
+              id="device-proxy"
+              type="password"
+              autoComplete="off"
+              placeholder="socks5://user:pass@host:1080"
+              value={proxyUrl}
+              onChange={(event) => setProxyUrl(event.target.value)}
             />
           </div>
           <DialogFooter>

@@ -5,6 +5,7 @@ import {
   Headset,
   KeyRound,
   MoreVertical,
+  Network,
   QrCode,
   RefreshCw,
   Trash2,
@@ -34,6 +35,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { DeviceChatwootDialog } from '@/features/devices/chatwoot-dialog'
+import { DeviceProxyDialog } from '@/features/devices/proxy-dialog'
 import { StateBadge } from '@/features/devices/state-badge'
 import { DeviceWebhookDialog } from '@/features/devices/webhook-dialog'
 import { useAppInfo } from '@/hooks/use-app-info'
@@ -59,6 +61,7 @@ export function DeviceCard({
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [webhookOpen, setWebhookOpen] = useState(false)
   const [chatwootOpen, setChatwootOpen] = useState(false)
+  const [proxyOpen, setProxyOpen] = useState(false)
   // The server registers the Chatwoot config routes only when CHATWOOT_ENABLED is on.
   const chatwootEnabled = useAppInfo().data?.chatwoot_enabled ?? false
   const selected = selectedDeviceId === device.id
@@ -157,6 +160,9 @@ export function DeviceCard({
               <DropdownMenuItem onClick={() => setWebhookOpen(true)}>
                 <Webhook className="size-4" /> Webhook
               </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setProxyOpen(true)}>
+                <Network className="size-4" /> Proxy
+              </DropdownMenuItem>
               {chatwootEnabled && (
                 <DropdownMenuItem onClick={() => setChatwootOpen(true)}>
                   <Headset className="size-4" /> Chatwoot
@@ -172,6 +178,7 @@ export function DeviceCard({
       </CardFooter>
 
       <DeviceWebhookDialog device={device} open={webhookOpen} onOpenChange={setWebhookOpen} />
+      <DeviceProxyDialog device={device} open={proxyOpen} onOpenChange={setProxyOpen} />
       {chatwootEnabled && (
         <DeviceChatwootDialog device={device} open={chatwootOpen} onOpenChange={setChatwootOpen} />
       )}

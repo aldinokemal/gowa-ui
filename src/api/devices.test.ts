@@ -1,5 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { listDevices } from '@/api/devices'
+import {
+  checkDeviceProxy,
+  getDeviceProxy,
+  getDeviceWebhook,
+  listDevices,
+  setDeviceProxy,
+  updateDeviceWebhook,
+} from '@/api/devices'
+import { headerRows, headersFromRows } from '@/features/devices/webhook-headers'
 import { http } from '@/lib/http'
 import { nextListOffset } from '@/lib/list-page'
 
@@ -46,5 +54,77 @@ describe('registry pagination', () => {
   it('surfaces a malformed v10 response instead of treating it as a complete v9 array', async () => {
     vi.spyOn(http, 'get').mockResolvedValue({ data: { results: { data: devices } } })
     await expect(listDevices()).rejects.toThrow()
+  })
+})
+
+describe('device proxy', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  const settings = {
+    device_id: 'a b',
+    proxy_url: 'socks5://user:***@host:1080',
+    effective_proxy_url: 'socks5://user:***@host:1080',
+    reconnected: false,
+  }
+
+  it('reads the masked proxy from the encoded device path', async () => {
+    const get = vi.spyOn(http, 'get').mockResolvedValue({ data: { results: settings } })
+    expect(await getDeviceProxy('a b')).toEqual(settings)
+    expect(get).toHaveBeenCalledWith('/devices/a%20b/proxy')
+  })
+
+  it('sends an empty proxy_url to return to the global proxy', async () => {
+    const put = vi
+      .spyOn(http, 'put')
+      .mockResolvedValue({ data: { results: { ...settings, proxy_url: '', reconnected: true } } })
+    expect((await setDeviceProxy('a b', '')).reconnected).toBe(true)
+    expect(put).toHaveBeenCalledWith('/devices/a%20b/proxy', { proxy_url: '' })
+  })
+
+  it('checks the current proxy without a body and a candidate with one', async () => {
+    const check = { proxy_url: '', reachable: false, latency_ms: 12, error: 'timeout' }
+    const post = vi.spyOn(http, 'post').mockResolvedValue({ data: { results: check } })
+    expect(await checkDeviceProxy('a')).toEqual(check)
+    expect(post).toHaveBeenLastCalledWith('/devices/a/proxy/check', undefined)
+    await checkDeviceProxy('a', 'http://host:8080')
+    expect(post).toHaveBeenLastCalledWith('/devices/a/proxy/check', {
+      proxy_url: 'http://host:8080',
+    })
+  })
+})
+
+describe('device webhook headers', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it('round-trips headers from GET back into the PATCH body', async () => {
+    vi.spyOn(http, 'get').mockResolvedValue({
+      data: {
+        results: {
+          device_id: 'a',
+          webhook_url: 'https://one.example,https://two.example',
+          webhook_secret: '',
+          webhook_events: '',
+          webhook_insecure_skip_verify: false,
+          webhook_headers: { Authorization: 'Bearer t', 'X-Tenant': '7' },
+        },
+      },
+    })
+    const patch = vi.spyOn(http, 'patch').mockResolvedValue({ data: { results: {} } })
+    const config = await getDeviceWebhook('a')
+    const rows = [...headerRows(config.webhook_headers), { name: '  ', value: 'dropped' }]
+    await updateDeviceWebhook('a', {
+      webhook_url: config.webhook_url,
+      webhook_headers: headersFromRows(rows),
+    })
+    expect(patch).toHaveBeenCalledWith('/devices/a/webhook', {
+      webhook_url: 'https://one.example,https://two.example',
+      webhook_headers: { Authorization: 'Bearer t', 'X-Tenant': '7' },
+    })
+  })
+
+  it('treats a missing or null header map as no rows', () => {
+    expect(headerRows(undefined)).toEqual([])
+    expect(headerRows(null)).toEqual([])
+    expect(headersFromRows([])).toEqual({})
   })
 })
