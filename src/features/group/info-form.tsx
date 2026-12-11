@@ -102,11 +102,11 @@ function DetailRow({ label, children }: { label: string; children: React.ReactNo
 /** Rare states worth calling out; the everyday settings get their own rows. */
 function flagBadges(info: GroupInfo) {
   const flags: { label: string; variant: 'destructive' | 'secondary' | 'outline' }[] = []
-  if (info.Suspended) flags.push({ label: 'Suspended', variant: 'destructive' })
-  if (info.IsParent) flags.push({ label: 'Community parent', variant: 'secondary' })
-  if (info.IsDefaultSubGroup) flags.push({ label: 'Community sub-group', variant: 'secondary' })
-  if (info.LinkedParentJID) flags.push({ label: 'Linked to a community', variant: 'outline' })
-  if (info.IsIncognito) flags.push({ label: 'Incognito', variant: 'outline' })
+  if (info.is_suspended) flags.push({ label: 'Suspended', variant: 'destructive' })
+  if (info.is_parent) flags.push({ label: 'Community parent', variant: 'secondary' })
+  if (info.is_default_sub_group) flags.push({ label: 'Community sub-group', variant: 'secondary' })
+  if (info.linked_parent_jid) flags.push({ label: 'Linked to a community', variant: 'outline' })
+  if (info.is_incognito) flags.push({ label: 'Incognito', variant: 'outline' })
   return flags
 }
 
@@ -136,22 +136,19 @@ export function GroupOverview({
   }
   if (!data) return null
 
-  const participants = data.Participants ?? []
-  const participantCount = participants.length || (data.ParticipantCount ?? 0)
-  const adminCount = participants.filter((participant) => participant.IsAdmin).length
-  const owner = data.OwnerPN || data.OwnerJID
-  const timer = data.IsEphemeral && data.DisappearingTimer ? data.DisappearingTimer : 0
+  const owner = data.owner_pn || data.owner_jid
+  const timer = data.is_ephemeral && data.disappearing_timer ? data.disappearing_timer : 0
   const badges = flagBadges(data)
 
   return (
     <div className="flex flex-col gap-6">
       <Section title="Topic">
-        {data.Topic ? (
+        {data.topic ? (
           <div className="bg-muted/40 rounded-lg border p-3">
-            <p className="text-sm whitespace-pre-wrap">{data.Topic}</p>
-            {data.TopicSetAt && !isZeroTime(data.TopicSetAt) && (
+            <p className="text-sm whitespace-pre-wrap">{data.topic}</p>
+            {data.topic_set_at && !isZeroTime(data.topic_set_at) && (
               <p className="text-muted-foreground mt-2 text-xs">
-                Updated {formatDay(data.TopicSetAt)}
+                Updated {formatDay(data.topic_set_at)}
               </p>
             )}
           </div>
@@ -161,8 +158,8 @@ export function GroupOverview({
       </Section>
 
       <div className="grid grid-cols-2 gap-3">
-        <StatTile label="Participants" value={String(participantCount)} />
-        {participants.length > 0 && <StatTile label="Admins" value={String(adminCount)} />}
+        <StatTile label="Participants" value={String(data.participant_count)} />
+        <StatTile label="Admins" value={String(data.admin_count)} />
       </div>
 
       {badges.length > 0 && (
@@ -180,26 +177,26 @@ export function GroupOverview({
           <SettingRow
             icon={MessageSquare}
             label="Send messages"
-            value={data.IsAnnounce ? 'Admins only' : 'All participants'}
-            restricted={!!data.IsAnnounce}
+            value={data.is_announce ? 'Admins only' : 'All participants'}
+            restricted={!!data.is_announce}
           />
           <SettingRow
             icon={Pencil}
             label="Edit group info"
-            value={data.IsLocked ? 'Admins only' : 'All participants'}
-            restricted={!!data.IsLocked}
+            value={data.is_locked ? 'Admins only' : 'All participants'}
+            restricted={!!data.is_locked}
           />
           <SettingRow
             icon={UserPlus}
             label="Add participants"
-            value={memberAddLabel(data.MemberAddMode)}
-            restricted={data.MemberAddMode === 'admin_add'}
+            value={memberAddLabel(data.member_add_mode)}
+            restricted={data.member_add_mode === 'admin_add'}
           />
           <SettingRow
             icon={DoorOpen}
             label="Join via invite link"
-            value={data.IsJoinApprovalRequired ? 'Needs approval' : 'Open'}
-            restricted={!!data.IsJoinApprovalRequired}
+            value={data.is_join_approval_required ? 'Needs approval' : 'Open'}
+            restricted={!!data.is_join_approval_required}
           />
           <SettingRow
             icon={Timer}
@@ -216,14 +213,14 @@ export function GroupOverview({
             <IdText value={owner ? shortId(owner) : '—'} />
           </DetailRow>
           <DetailRow label="Created">
-            {isZeroTime(data.GroupCreated) ? '—' : formatDate(data.GroupCreated)}
+            {isZeroTime(data.created_at) ? '—' : formatDate(data.created_at)}
           </DetailRow>
-          {data.NameSetAt && !isZeroTime(data.NameSetAt) && (
-            <DetailRow label="Name set">{formatDay(data.NameSetAt)}</DetailRow>
+          {data.name_set_at && !isZeroTime(data.name_set_at) && (
+            <DetailRow label="Name set">{formatDay(data.name_set_at)}</DetailRow>
           )}
-          <DetailRow label="Addressing mode">{addressingLabel(data.AddressingMode)}</DetailRow>
-          {data.CreatorCountryCode && (
-            <DetailRow label="Creator region">{data.CreatorCountryCode}</DetailRow>
+          <DetailRow label="Addressing mode">{addressingLabel(data.addressing_mode)}</DetailRow>
+          {data.creator_country_code && (
+            <DetailRow label="Creator region">{data.creator_country_code}</DetailRow>
           )}
         </div>
       </Section>

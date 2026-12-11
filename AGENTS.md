@@ -25,6 +25,11 @@ array or a legacy wrapper, while v10 supplies `data` and `pagination`. Keep quer
 keys scoped to the connection and device, and pin device-bound requests to that
 device. Preserve loaded rows and the selected device when a later page fails.
 
+GOWA v10 returns `/group/info` in snake_case; `toGroupInfo` in
+[group.ts](src/api/group.ts) maps the v9 whatsmeow struct to it, so components read
+one shape. Device lifecycle calls use `/devices/{device_id}/...`; passkey confirmation
+falls back to the v9 `/app/passkey/confirm` route only on a 404.
+
 Use the server's continuation for newsletter directory, history and updates;
 the v9 history fallback is in [paging.ts](src/features/newsletter/paging.ts).
 For picker changes, verify slot 26 on both server contracts, including reload

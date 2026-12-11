@@ -90,11 +90,11 @@ export function GroupDetailSheet({
                 {info.data && (
                   <>
                     <SettingsSection title="Name">
-                      <SetNameForm groupJid={groupJid} initialName={info.data.Name} />
+                      <SetNameForm groupJid={groupJid} initialName={info.data.name} />
                     </SettingsSection>
                     <Separator />
                     <SettingsSection title="Topic">
-                      <SetTopicForm groupJid={groupJid} initialTopic={info.data.Topic} />
+                      <SetTopicForm groupJid={groupJid} initialTopic={info.data.topic} />
                     </SettingsSection>
                     <Separator />
                     <SettingsSection title="Photo">
@@ -105,9 +105,9 @@ export function GroupDetailSheet({
                       <div className="flex flex-col gap-6">
                         <SetAnnounceForm
                           groupJid={groupJid}
-                          initialAnnounce={info.data.IsAnnounce}
+                          initialAnnounce={info.data.is_announce}
                         />
-                        <SetLockedForm groupJid={groupJid} initialLocked={info.data.IsLocked} />
+                        <SetLockedForm groupJid={groupJid} initialLocked={info.data.is_locked} />
                       </div>
                     </SettingsSection>
                   </>

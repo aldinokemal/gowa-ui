@@ -18,33 +18,91 @@ export interface MyGroup {
   created_at: string
 }
 
-/** /group/info and the v9 joined-group list use whatsmeow field names. */
+/** v10 /group/info: a snake_case summary without the member roster. */
 export interface GroupInfo {
+  jid: string
+  name: string
+  name_set_at?: string
+  topic?: string
+  topic_set_at?: string
+  topic_deleted?: boolean
+  owner_jid?: string
+  owner_pn?: string
+  created_at: string
+  creator_country_code?: string
+  participant_count: number
+  admin_count: number
+  is_locked?: boolean
+  is_announce?: boolean
+  is_ephemeral?: boolean
+  disappearing_timer?: number
+  is_incognito?: boolean
+  is_join_approval_required?: boolean
+  member_add_mode?: string
+  addressing_mode?: string
+  is_parent?: boolean
+  linked_parent_jid?: string
+  is_default_sub_group?: boolean
+  is_suspended?: boolean
+}
+
+/** v9 /group/info and joined-group rows: whatsmeow's struct with Go field names. */
+interface V9GroupInfo {
   JID: string
-  OwnerJID: string
+  OwnerJID?: string
+  OwnerPN?: string
   Name: string
+  NameSetAt?: string
   Topic?: string
+  TopicSetAt?: string
+  TopicDeleted?: boolean
   GroupCreated: string
-  ParticipantCount: number
-  Participants: MyGroupParticipant[]
+  CreatorCountryCode?: string
+  ParticipantCount?: number
+  Participants?: MyGroupParticipant[] | null
   IsLocked?: boolean
   IsAnnounce?: boolean
   IsEphemeral?: boolean
-
-  OwnerPN?: string
-  NameSetAt?: string
-  TopicSetAt?: string
-  TopicDeleted?: boolean
   DisappearingTimer?: number
   IsIncognito?: boolean
+  IsJoinApprovalRequired?: boolean
+  MemberAddMode?: string
+  AddressingMode?: string
   IsParent?: boolean
   LinkedParentJID?: string
   IsDefaultSubGroup?: boolean
-  IsJoinApprovalRequired?: boolean
-  AddressingMode?: string
-  CreatorCountryCode?: string
-  MemberAddMode?: string
   Suspended?: boolean
+}
+
+export function toGroupInfo(raw: GroupInfo | V9GroupInfo): GroupInfo {
+  if ('jid' in raw) return raw
+  const participants = raw.Participants ?? []
+  return {
+    jid: raw.JID,
+    name: raw.Name,
+    name_set_at: raw.NameSetAt,
+    topic: raw.Topic,
+    topic_set_at: raw.TopicSetAt,
+    topic_deleted: raw.TopicDeleted,
+    owner_jid: raw.OwnerJID,
+    owner_pn: raw.OwnerPN,
+    created_at: raw.GroupCreated,
+    creator_country_code: raw.CreatorCountryCode,
+    participant_count: participants.length || raw.ParticipantCount || 0,
+    admin_count: participants.filter((member) => member.IsAdmin || member.IsSuperAdmin).length,
+    is_locked: raw.IsLocked,
+    is_announce: raw.IsAnnounce,
+    is_ephemeral: raw.IsEphemeral,
+    disappearing_timer: raw.DisappearingTimer,
+    is_incognito: raw.IsIncognito,
+    is_join_approval_required: raw.IsJoinApprovalRequired,
+    member_add_mode: raw.MemberAddMode,
+    addressing_mode: raw.AddressingMode,
+    is_parent: raw.IsParent,
+    linked_parent_jid: raw.LinkedParentJID,
+    is_default_sub_group: raw.IsDefaultSubGroup,
+    is_suspended: raw.Suspended,
+  }
 }
 
 export interface GroupIdResult {
@@ -111,7 +169,10 @@ export async function listMyGroups(
   offset: number,
   search = '',
 ): Promise<ListPage<MyGroup>> {
-  const response = await results<{ data: (MyGroup | GroupInfo)[] | null; pagination?: Pagination }>(
+  const response = await results<{
+    data: (MyGroup | V9GroupInfo)[] | null
+    pagination?: Pagination
+  }>(
     http.get('/user/my/groups', {
       params: { offset, ...(search && { search }) },
       headers: { 'X-Device-Id': encodeURIComponent(deviceId) },
@@ -146,12 +207,14 @@ export async function leaveGroup(payload: { group_id: string }): Promise<void> {
   await http.post('/group/leave', payload)
 }
 
-export function getGroupInfo(groupId: string, deviceId: string): Promise<GroupInfo> {
-  return results(
-    http.get('/group/info', {
-      params: { group_id: groupId },
-      headers: { 'X-Device-Id': encodeURIComponent(deviceId) },
-    }),
+export async function getGroupInfo(groupId: string, deviceId: string): Promise<GroupInfo> {
+  return toGroupInfo(
+    await results<GroupInfo | V9GroupInfo>(
+      http.get('/group/info', {
+        params: { group_id: groupId },
+        headers: { 'X-Device-Id': encodeURIComponent(deviceId) },
+      }),
+    ),
   )
 }
 

@@ -3,12 +3,13 @@ import { exec, type ApiRequest } from '@/api/request'
 import { http, results } from '@/lib/http'
 import { listPage } from '@/lib/list-page'
 
+/** v10 keys; v9 sent the same fields capitalized. The dashboard only counts devices. */
 export interface UserInfoDevice {
-  User: string
-  Agent: number
-  Device: string
-  Server: string
-  AD: string
+  user: string
+  agent: number
+  device: string
+  server: string
+  ad: string
 }
 
 export interface UserInfoData {

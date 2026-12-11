@@ -72,14 +72,63 @@ describe('group lists on v9 and v10', () => {
   })
 
   it('keeps detail fields and exports the whole group independently of paging', async () => {
-    const info = { JID: group, Topic: 'Current topic', IsLocked: true, IsAnnounce: true }
-    const get = reply(info)
-    expect(await getGroupInfo(group, device)).toEqual(info)
+    const get = reply({ JID: group, Topic: 'Current topic', IsLocked: true, IsAnnounce: true })
+    expect(await getGroupInfo(group, device)).toMatchObject({
+      jid: group,
+      topic: 'Current topic',
+      is_locked: true,
+      is_announce: true,
+    })
     get.mockResolvedValueOnce({ data: new Blob(['participants']) })
     await exportParticipantsCsv(group)
     expect(get).toHaveBeenLastCalledWith('/group/participants/export', {
       params: { group_id: group },
       responseType: 'blob',
     })
+  })
+})
+
+describe('group info across server versions', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it('passes a version 10 summary through unchanged', async () => {
+    const v10 = {
+      jid: group,
+      name: 'Team',
+      created_at: '2026-01-01T00:00:00Z',
+      participant_count: 26,
+      admin_count: 2,
+      is_locked: true,
+    }
+    reply(v10)
+    expect(await getGroupInfo(group, device)).toEqual(v10)
+  })
+
+  it('maps a version 9 whatsmeow struct to the same fields', async () => {
+    reply({
+      JID: group,
+      Name: 'Team',
+      OwnerJID: '62811@s.whatsapp.net',
+      GroupCreated: '2026-01-01T00:00:00Z',
+      IsLocked: true,
+      Suspended: true,
+      Participants: [
+        { JID: '62811@s.whatsapp.net', PhoneNumber: '62811', IsAdmin: false, IsSuperAdmin: true },
+        { JID: '62812@s.whatsapp.net', PhoneNumber: '62812', IsAdmin: true, IsSuperAdmin: false },
+        { JID: '62813@s.whatsapp.net', PhoneNumber: '62813', IsAdmin: false, IsSuperAdmin: false },
+      ],
+    })
+    const info = await getGroupInfo(group, device)
+    expect(info).toMatchObject({
+      jid: group,
+      name: 'Team',
+      owner_jid: '62811@s.whatsapp.net',
+      created_at: '2026-01-01T00:00:00Z',
+      participant_count: 3,
+      admin_count: 2,
+      is_locked: true,
+      is_suspended: true,
+    })
+    expect(info).not.toHaveProperty('Participants')
   })
 })
