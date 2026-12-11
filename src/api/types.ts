@@ -41,6 +41,8 @@ export interface AppInfo {
   device_proxy?: boolean
   /** v10: device webhooks accept custom headers and several comma-separated URLs. */
   webhook_headers?: boolean
+  /** Pairing accepts the phone number in JSON, keeping it out of URLs. */
+  login_code_body?: boolean
 }
 
 export interface LoginQr {

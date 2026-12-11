@@ -4,10 +4,11 @@ import {
   getDeviceProxy,
   getDeviceWebhook,
   listDevices,
+  loginDeviceWithCode,
   setDeviceProxy,
   updateDeviceWebhook,
 } from '@/api/devices'
-import { headerRows, headersFromRows } from '@/features/devices/webhook-headers'
+import { headerRows, headersFromRows, webhookPatch } from '@/features/devices/webhook-headers'
 import { http } from '@/lib/http'
 import { nextListOffset } from '@/lib/list-page'
 
@@ -57,6 +58,20 @@ describe('registry pagination', () => {
   })
 })
 
+describe('pairing by phone', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it('keeps the phone out of the URL when supported and preserves the legacy query otherwise', async () => {
+    const post = vi.spyOn(http, 'post').mockResolvedValue({ data: { results: {} } })
+    await loginDeviceWithCode('a b', '62812', true)
+    expect(post).toHaveBeenLastCalledWith('/devices/a%20b/login/code', { phone: '62812' })
+    await loginDeviceWithCode('a b', '62812', false)
+    expect(post).toHaveBeenLastCalledWith('/devices/a%20b/login/code', undefined, {
+      params: { phone: '62812' },
+    })
+  })
+})
+
 describe('device proxy', () => {
   afterEach(() => vi.restoreAllMocks())
 
@@ -96,6 +111,44 @@ describe('device proxy', () => {
 describe('device webhook headers', () => {
   afterEach(() => vi.restoreAllMocks())
 
+  const initial = {
+    device_id: 'a',
+    webhook_url: 'https://one.example',
+    webhook_secret_set: true,
+    webhook_headers_set: true,
+    webhook_events: 'message',
+    webhook_insecure_skip_verify: false,
+  }
+  const draft = {
+    webhook_url: initial.webhook_url,
+    webhook_secret: '',
+    webhook_headers: {},
+    webhook_events: initial.webhook_events,
+    webhook_insecure_skip_verify: false,
+  }
+
+  it('keeps write-only credentials until explicitly removed or the destination changes', () => {
+    expect(webhookPatch(initial, draft)).toEqual({})
+    expect(webhookPatch(initial, { ...draft, webhook_events: '' })).toEqual({ webhook_events: '' })
+    expect(webhookPatch(initial, { ...draft, removeSecret: true, removeHeaders: true })).toEqual({
+      webhook_secret: '',
+      webhook_headers: {},
+    })
+    expect(webhookPatch(initial, { ...draft, webhook_url: '' })).toEqual({ webhook_url: '' })
+  })
+
+  it('only sends a new credential with its intended destination', () => {
+    const webhook_headers = { Authorization: 'Bearer new' }
+    expect(webhookPatch(initial, { ...draft, webhook_headers })).toEqual({
+      webhook_url: initial.webhook_url,
+      webhook_headers,
+    })
+    expect(webhookPatch(initial, { ...draft, webhook_secret: 'new' })).toEqual({
+      webhook_url: initial.webhook_url,
+      webhook_secret: 'new',
+    })
+  })
+
   it('round-trips headers from GET back into the PATCH body', async () => {
     vi.spyOn(http, 'get').mockResolvedValue({
       data: {
@@ -112,10 +165,13 @@ describe('device webhook headers', () => {
     const patch = vi.spyOn(http, 'patch').mockResolvedValue({ data: { results: {} } })
     const config = await getDeviceWebhook('a')
     const rows = [...headerRows(config.webhook_headers), { name: '  ', value: 'dropped' }]
-    await updateDeviceWebhook('a', {
-      webhook_url: config.webhook_url,
-      webhook_headers: headersFromRows(rows),
-    })
+    await updateDeviceWebhook(
+      'a',
+      webhookPatch(config, {
+        webhook_url: config.webhook_url,
+        webhook_headers: headersFromRows(rows),
+      }),
+    )
     expect(patch).toHaveBeenCalledWith('/devices/a/webhook', {
       webhook_url: 'https://one.example,https://two.example',
       webhook_headers: { Authorization: 'Bearer t', 'X-Tenant': '7' },

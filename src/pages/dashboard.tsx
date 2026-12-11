@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { Smartphone } from 'lucide-react'
 import { EmptyState } from '@/components/shared/empty-state'
 import { PageHeader } from '@/components/shared/page-header'
@@ -18,6 +18,13 @@ export default function DashboardPage() {
   const { data, rows: devices, isLoading, error } = query
   const [qrDevice, setQrDevice] = useState<RegistryDevice | null>(null)
   const [codeDevice, setCodeDevice] = useState<RegistryDevice | null>(null)
+  // Reconnecting the socket refreshes the registry. Keep login effects stable across that refresh.
+  const closePairing = useCallback((open: boolean) => {
+    if (!open) {
+      setQrDevice(null)
+      setCodeDevice(null)
+    }
+  }, [])
 
   return (
     <div className="flex flex-col gap-4">
@@ -65,8 +72,13 @@ export default function DashboardPage() {
 
       <ListMore query={query} label="Load more devices" />
 
-      <LoginQrDialog device={qrDevice} onOpenChange={(open) => !open && setQrDevice(null)} />
-      <LoginCodeDialog device={codeDevice} onOpenChange={(open) => !open && setCodeDevice(null)} />
+      {/* A late response can only update the dialog that requested it. */}
+      {qrDevice && (
+        <LoginQrDialog key={qrDevice.id} device={qrDevice} onOpenChange={closePairing} />
+      )}
+      {codeDevice && (
+        <LoginCodeDialog key={codeDevice.id} device={codeDevice} onOpenChange={closePairing} />
+      )}
     </div>
   )
 }

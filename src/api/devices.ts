@@ -36,9 +36,14 @@ export async function loginDevice(deviceId: string): Promise<LoginQr> {
   return results(http.get(`/devices/${enc(deviceId)}/login`))
 }
 
-export async function loginDeviceWithCode(deviceId: string, phone: string): Promise<PairCode> {
+export async function loginDeviceWithCode(
+  deviceId: string,
+  phone: string,
+  useBody: boolean,
+): Promise<PairCode> {
+  const path = `/devices/${enc(deviceId)}/login/code`
   return results(
-    http.post(`/devices/${enc(deviceId)}/login/code`, undefined, { params: { phone } }),
+    useBody ? http.post(path, { phone }) : http.post(path, undefined, { params: { phone } }),
   )
 }
 
@@ -57,7 +62,10 @@ export async function deviceStatus(deviceId: string): Promise<DeviceStatus> {
 export interface DeviceWebhookConfig {
   device_id: string
   webhook_url: string
-  webhook_secret: string
+  /** New servers return only presence flags. Earlier servers return the values. */
+  webhook_secret_set?: boolean
+  webhook_headers_set?: boolean
+  webhook_secret?: string
   webhook_events: string
   webhook_insecure_skip_verify: boolean
   /** Absent on servers before v10; null when none are set. */
@@ -65,12 +73,12 @@ export interface DeviceWebhookConfig {
 }
 
 export interface UpdateDeviceWebhookPayload {
-  /** Required by the API; an empty string disables the webhook. */
-  webhook_url: string
+  /** Required on older servers. An empty string disables the webhook. */
+  webhook_url?: string
   webhook_secret?: string
   webhook_events?: string
   webhook_insecure_skip_verify?: boolean
-  /** PATCH replaces the whole config, so send the existing headers back. */
+  /** On write-only servers, omit to keep existing headers or send {} to remove all. */
   webhook_headers?: Record<string, string>
 }
 

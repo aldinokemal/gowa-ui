@@ -93,6 +93,8 @@ export function CreateDeviceDialog() {
             <Label htmlFor="webhook-secret">Webhook secret (optional)</Label>
             <Input
               id="webhook-secret"
+              type="password"
+              autoComplete="off"
               value={webhookSecret}
               onChange={(event) => setWebhookSecret(event.target.value)}
             />

@@ -69,6 +69,12 @@ export function DeviceCard({
   const selected = selectedDeviceId === device.id
   const avatar = useDeviceAvatar(device)
 
+  const pair = (open: (device: RegistryDevice) => void) => {
+    // Pairing events only reach the socket subscribed to this slot.
+    selectDevice(device.id)
+    open(device)
+  }
+
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ['devices'] })
 
   const logout = useMutation({
@@ -135,7 +141,7 @@ export function DeviceCard({
         </Button>
         <div className="flex items-center gap-1">
           {device.state !== 'logged_in' && (
-            <Button variant="outline" size="sm" onClick={() => onLoginQr(device)}>
+            <Button variant="outline" size="sm" onClick={() => pair(onLoginQr)}>
               <QrCode className="size-4" />
               Pair
             </Button>
@@ -147,10 +153,10 @@ export function DeviceCard({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={() => onLoginQr(device)}>
+              <DropdownMenuItem onClick={() => pair(onLoginQr)}>
                 <QrCode className="size-4" /> Login with QR
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => onLoginCode(device)}>
+              <DropdownMenuItem onClick={() => pair(onLoginCode)}>
                 <KeyRound className="size-4" /> Login with code
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => reconnect.mutate()}>

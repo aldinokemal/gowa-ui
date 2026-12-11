@@ -29,6 +29,14 @@ GOWA v10 returns `/group/info` in snake_case; `toGroupInfo` in
 [group.ts](src/api/group.ts) maps the v9 whatsmeow struct to it, so components read
 one shape. Device lifecycle calls use `/devices/{device_id}/...`; passkey confirmation
 falls back to the v9 `/app/passkey/confirm` route only on a 404.
+Select the pairing slot before login so the WebSocket receives its passkey
+events. When `/app/info` advertises `login_code_body`, send the phone number
+in JSON. Older servers require the query parameter.
+
+Device webhook responses with `webhook_secret_set` and `webhook_headers_set`
+keep credentials write-only. Omit unchanged fields in PATCH. A destination change
+clears stored credentials unless replacements are provided. Older servers
+replace the entire configuration.
 
 Use the server's continuation for newsletter directory, history and updates;
 the v9 history fallback is in [paging.ts](src/features/newsletter/paging.ts).

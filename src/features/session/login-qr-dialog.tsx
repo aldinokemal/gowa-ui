@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
-import { toast } from 'sonner'
-import { deviceStatus, loginDevice } from '@/api/devices'
+import { loginDevice } from '@/api/devices'
 import {
   Dialog,
   DialogContent,
@@ -10,40 +8,28 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { usePairingStatus } from '@/features/session/use-pairing-status'
 import { useAppInfo } from '@/hooks/use-app-info'
 import { toApiError } from '@/lib/api-error'
-import { onWsEvent } from '@/lib/events'
 import { rerootServerUrl } from '@/lib/url'
 import { useConnection } from '@/stores/connection'
 import type { LoginQr, RegistryDevice } from '@/api/types'
-
-const STATUS_POLL_MS = 3_000
 
 export function LoginQrDialog({
   device,
   onOpenChange,
 }: {
-  device: RegistryDevice | null
+  device: RegistryDevice
   onOpenChange: (open: boolean) => void
 }) {
-  const queryClient = useQueryClient()
   const baseUrl = useConnection((state) => state.baseUrl)
   const { data: info } = useAppInfo()
   const [qr, setQr] = useState<LoginQr | null>(null)
   const [secondsLeft, setSecondsLeft] = useState(0)
   const [error, setError] = useState<string | null>(null)
-  const deviceId = device?.id ?? null
-  const succeededRef = useRef(false)
-
-  const close = useCallback(() => onOpenChange(false), [onOpenChange])
-
-  const succeed = useCallback(() => {
-    if (succeededRef.current) return
-    succeededRef.current = true
-    toast.success('Device paired successfully')
-    void queryClient.invalidateQueries({ queryKey: ['devices'] })
-    close()
-  }, [queryClient, close])
+  const deviceId = device.id
+  const requested = useRef(false)
+  usePairingStatus(deviceId, onOpenChange)
 
   const requestQr = useCallback(async (id: string) => {
     setError(null)
@@ -62,47 +48,23 @@ export function LoginQrDialog({
   }, [])
 
   useEffect(() => {
-    if (!deviceId) return
-    succeededRef.current = false
-    setQr(null)
-    void requestQr(deviceId)
-
-    const poll = window.setInterval(() => {
-      void deviceStatus(deviceId)
-        .then((status) => {
-          if (status.is_logged_in) succeed()
-        })
-        .catch(() => undefined)
-    }, STATUS_POLL_MS)
-
-    const offLogin = onWsEvent((event) => {
-      if (event.code !== 'LOGIN_SUCCESS') return
-      void deviceStatus(deviceId)
-        .then((status) => {
-          if (status.is_logged_in) succeed()
-        })
-        .catch(() => undefined)
-    })
-
-    return () => {
-      window.clearInterval(poll)
-      offLogin()
+    // React StrictMode can restart this effect. Request only one QR per opening.
+    if (!requested.current) {
+      requested.current = true
+      void requestQr(deviceId)
     }
-  }, [deviceId, requestQr, succeed])
+  }, [deviceId, requestQr])
 
   useEffect(() => {
-    if (!deviceId || !qr) return
-    const timer = window.setInterval(() => {
-      setSecondsLeft((seconds) => {
-        if (seconds <= 1) {
-          void requestQr(deviceId)
-          return 0
-        }
-        return seconds - 1
-      })
-    }, 1_000)
-    return () => window.clearInterval(timer)
-  }, [deviceId, qr, requestQr])
+    if (!qr) return
+    if (secondsLeft === 0) {
+      setQr(null)
+      void requestQr(deviceId)
+      return
+    }
+    const timer = window.setTimeout(() => setSecondsLeft(secondsLeft - 1), 1_000)
+    return () => window.clearTimeout(timer)
+  }, [deviceId, qr, secondsLeft, requestQr])
 
   const qrSrc = useMemo(() => {
     if (!qr || !baseUrl) return null
@@ -110,13 +72,14 @@ export function LoginQrDialog({
   }, [qr, baseUrl, info?.base_path])
 
   return (
-    <Dialog open={device !== null} onOpenChange={onOpenChange}>
+    <Dialog open onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
           <DialogTitle>Scan QR code</DialogTitle>
           <DialogDescription>
             WhatsApp → Settings → Linked devices → Link a device
-            {device ? ` — pairing ${device.display_name || device.id}` : ''}
+            {' — pairing '}
+            {device.display_name || device.id}
           </DialogDescription>
         </DialogHeader>
         <div className="flex flex-col items-center gap-3">
