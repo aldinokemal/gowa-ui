@@ -1,3 +1,4 @@
+import { useEffect, useMemo } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
 import {
@@ -75,6 +76,19 @@ export function LiveUpdatesSwitch({ newsletterId }: { newsletterId: string }) {
 export function LiveUpdatesList() {
   const live = useLiveUpdates()
   const followed = useFollowedNewsletters()
+  const names = useMemo(
+    () => new Map(followed.rows.map((item) => [item.id, channelName(item)])),
+    [followed.rows],
+  )
+  // Names come from the followed list, which is paged on v10: load further pages
+  // until every subscribed channel has its name.
+  const unnamed = live.rows.some((item) => !names.has(item.newsletter_id))
+  const { hasNextPage, isFetching, isError, fetchNextPage } = followed
+  useEffect(() => {
+    if (unnamed && hasNextPage && !isFetching && !isError) {
+      void fetchNextPage({ cancelRefetch: false })
+    }
+  }, [unnamed, hasNextPage, isFetching, isError, fetchNextPage])
 
   if (live.isLoading) return <Skeleton className="h-16" />
   if (live.error && !live.data)
@@ -88,8 +102,6 @@ export function LiveUpdatesList() {
         newsletter.message webhooks.
       </p>
     )
-
-  const names = new Map(followed.rows.map((item) => [item.id, channelName(item)]))
 
   return (
     <>

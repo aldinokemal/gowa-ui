@@ -81,35 +81,51 @@ export function GroupDetailSheet({
               </TabsContent>
 
               <TabsContent value="settings" className="flex flex-col gap-6 pt-4">
-                {info.error && (
-                  <p className="text-destructive text-sm">{toApiError(info.error).message}</p>
-                )}
-                {info.isLoading && (
+                {info.isLoading ? (
                   <p className="text-muted-foreground text-sm">Loading group settings…</p>
-                )}
-                {info.data && (
+                ) : (
                   <>
+                    {info.error && (
+                      <p className="text-destructive text-sm">
+                        {toApiError(info.error).message}. Topic and permissions need the group info;
+                        name and photo can still be changed.
+                      </p>
+                    )}
                     <SettingsSection title="Name">
-                      <SetNameForm groupJid={groupJid} initialName={info.data.name} />
+                      <SetNameForm
+                        groupJid={groupJid}
+                        initialName={info.data?.name ?? group.name}
+                      />
                     </SettingsSection>
                     <Separator />
-                    <SettingsSection title="Topic">
-                      <SetTopicForm groupJid={groupJid} initialTopic={info.data.topic} />
-                    </SettingsSection>
-                    <Separator />
+                    {info.data && (
+                      <>
+                        <SettingsSection title="Topic">
+                          <SetTopicForm groupJid={groupJid} initialTopic={info.data.topic} />
+                        </SettingsSection>
+                        <Separator />
+                      </>
+                    )}
                     <SettingsSection title="Photo">
                       <SetPhotoForm groupJid={groupJid} />
                     </SettingsSection>
-                    <Separator />
-                    <SettingsSection title="Permissions">
-                      <div className="flex flex-col gap-6">
-                        <SetAnnounceForm
-                          groupJid={groupJid}
-                          initialAnnounce={info.data.is_announce}
-                        />
-                        <SetLockedForm groupJid={groupJid} initialLocked={info.data.is_locked} />
-                      </div>
-                    </SettingsSection>
+                    {info.data && (
+                      <>
+                        <Separator />
+                        <SettingsSection title="Permissions">
+                          <div className="flex flex-col gap-6">
+                            <SetAnnounceForm
+                              groupJid={groupJid}
+                              initialAnnounce={info.data.is_announce}
+                            />
+                            <SetLockedForm
+                              groupJid={groupJid}
+                              initialLocked={info.data.is_locked}
+                            />
+                          </div>
+                        </SettingsSection>
+                      </>
+                    )}
                   </>
                 )}
               </TabsContent>
