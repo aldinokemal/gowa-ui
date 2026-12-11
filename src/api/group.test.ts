@@ -131,4 +131,11 @@ describe('group info across server versions', () => {
     })
     expect(info).not.toHaveProperty('Participants')
   })
+
+  it('leaves the admin count unknown when a version 9 group has no member list', async () => {
+    reply({ JID: group, Name: 'Team', GroupCreated: '2026-01-01T00:00:00Z', ParticipantCount: 40 })
+    const info = await getGroupInfo(group, device)
+    expect(info.participant_count).toBe(40)
+    expect(info.admin_count).toBeUndefined()
+  })
 })

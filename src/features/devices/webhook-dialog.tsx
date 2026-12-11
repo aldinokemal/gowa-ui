@@ -16,6 +16,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { headerRows, headersFromRows } from '@/features/devices/webhook-headers'
+import { useAppInfo } from '@/hooks/use-app-info'
 import { toApiError } from '@/lib/api-error'
 import { assertActiveConnection } from '@/lib/connection-guard'
 import { usePrivateQuery } from '@/lib/private-query'
@@ -94,6 +95,8 @@ function WebhookForm({
   const [events, setEvents] = useState(initial.webhook_events)
   const [insecureSkipVerify, setInsecureSkipVerify] = useState(initial.webhook_insecure_skip_verify)
   const [headers, setHeaders] = useState(() => headerRows(initial.webhook_headers))
+  // v9 stores the URL field verbatim and ignores headers, so offer both only on v10.
+  const v10Webhooks = useAppInfo().data?.webhook_headers ?? false
   const setHeader = (index: number, field: 'name' | 'value', value: string) =>
     setHeaders((rows) => rows.map((row, i) => (i === index ? { ...row, [field]: value } : row)))
 
@@ -105,7 +108,7 @@ function WebhookForm({
         webhook_secret: secret.trim(),
         webhook_events: events.trim(),
         webhook_insecure_skip_verify: insecureSkipVerify,
-        webhook_headers: headersFromRows(headers),
+        ...(v10Webhooks && { webhook_headers: headersFromRows(headers) }),
       })
     },
     onSuccess: () => {
@@ -131,9 +134,11 @@ function WebhookForm({
           value={url}
           onChange={(event) => setUrl(event.target.value)}
         />
-        <p className="text-muted-foreground text-xs">
-          Separate several URLs with commas to deliver each event to all of them.
-        </p>
+        {v10Webhooks && (
+          <p className="text-muted-foreground text-xs">
+            Separate several URLs with commas to deliver each event to all of them.
+          </p>
+        )}
       </div>
       <div className="flex flex-col gap-2">
         <Label htmlFor="device-webhook-secret">Secret (optional)</Label>
@@ -153,49 +158,51 @@ function WebhookForm({
           onChange={(event) => setEvents(event.target.value)}
         />
       </div>
-      <div className="flex flex-col gap-2">
-        <div className="flex items-center justify-between gap-2">
-          <Label>Custom headers (optional)</Label>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => setHeaders((rows) => [...rows, { name: '', value: '' }])}
-          >
-            <Plus className="size-4" />
-            Add header
-          </Button>
-        </div>
-        {headers.map((header, index) => (
-          <div key={index} className="flex items-center gap-2">
-            <Input
-              aria-label={`Header ${index + 1} name`}
-              placeholder="Authorization"
-              value={header.name}
-              onChange={(event) => setHeader(index, 'name', event.target.value)}
-            />
-            <Input
-              aria-label={`Header ${index + 1} value`}
-              placeholder="value"
-              value={header.value}
-              onChange={(event) => setHeader(index, 'value', event.target.value)}
-            />
+      {v10Webhooks && (
+        <div className="flex flex-col gap-2">
+          <div className="flex items-center justify-between gap-2">
+            <Label>Custom headers (optional)</Label>
             <Button
               type="button"
               variant="ghost"
-              size="icon"
-              aria-label={`Remove header ${index + 1}`}
-              onClick={() => setHeaders((rows) => rows.filter((_, i) => i !== index))}
+              size="sm"
+              onClick={() => setHeaders((rows) => [...rows, { name: '', value: '' }])}
             >
-              <X className="size-4" />
+              <Plus className="size-4" />
+              Add header
             </Button>
           </div>
-        ))}
-        <p className="text-muted-foreground text-xs">
-          Sent only to this device's webhook URLs. Content-Type, Host, X-Hub-Signature-256,
-          X-Webhook-* and other headers GOWA sets itself are rejected.
-        </p>
-      </div>
+          {headers.map((header, index) => (
+            <div key={index} className="flex items-center gap-2">
+              <Input
+                aria-label={`Header ${index + 1} name`}
+                placeholder="Authorization"
+                value={header.name}
+                onChange={(event) => setHeader(index, 'name', event.target.value)}
+              />
+              <Input
+                aria-label={`Header ${index + 1} value`}
+                placeholder="value"
+                value={header.value}
+                onChange={(event) => setHeader(index, 'value', event.target.value)}
+              />
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label={`Remove header ${index + 1}`}
+                onClick={() => setHeaders((rows) => rows.filter((_, i) => i !== index))}
+              >
+                <X className="size-4" />
+              </Button>
+            </div>
+          ))}
+          <p className="text-muted-foreground text-xs">
+            Sent only to this device's webhook URLs. Content-Type, Host, X-Hub-Signature-256,
+            X-Webhook-* and other headers GOWA sets itself are rejected.
+          </p>
+        </div>
+      )}
       <div className="flex items-center justify-between gap-4">
         <Label htmlFor="device-webhook-skip-verify" className="font-normal">
           Skip TLS certificate verification (insecure)

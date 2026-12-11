@@ -31,7 +31,8 @@ export interface GroupInfo {
   created_at: string
   creator_country_code?: string
   participant_count: number
-  admin_count: number
+  /** Unknown when a v9 server returned no member list. */
+  admin_count?: number
   is_locked?: boolean
   is_announce?: boolean
   is_ephemeral?: boolean
@@ -89,7 +90,9 @@ export function toGroupInfo(raw: GroupInfo | V9GroupInfo): GroupInfo {
     created_at: raw.GroupCreated,
     creator_country_code: raw.CreatorCountryCode,
     participant_count: participants.length || raw.ParticipantCount || 0,
-    admin_count: participants.filter((member) => member.IsAdmin || member.IsSuperAdmin).length,
+    admin_count: participants.length
+      ? participants.filter((member) => member.IsAdmin || member.IsSuperAdmin).length
+      : undefined,
     is_locked: raw.IsLocked,
     is_announce: raw.IsAnnounce,
     is_ephemeral: raw.IsEphemeral,

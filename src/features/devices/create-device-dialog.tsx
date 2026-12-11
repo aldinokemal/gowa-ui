@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { useAppInfo } from '@/hooks/use-app-info'
 import { toApiError } from '@/lib/api-error'
 import { useDeviceStore } from '@/stores/device'
 
@@ -26,6 +27,8 @@ export function CreateDeviceDialog() {
   const [webhookUrl, setWebhookUrl] = useState('')
   const [webhookSecret, setWebhookSecret] = useState('')
   const [proxyUrl, setProxyUrl] = useState('')
+  // v9 ignores proxy_url and would connect the new device directly.
+  const proxySupported = useAppInfo().data?.device_proxy ?? false
 
   const mutation = useMutation({
     mutationFn: addDevice,
@@ -48,7 +51,7 @@ export function CreateDeviceDialog() {
       device_id: deviceId.trim() || undefined,
       webhook_url: webhookUrl.trim() || undefined,
       webhook_secret: webhookSecret.trim() || undefined,
-      proxy_url: proxyUrl.trim() || undefined,
+      proxy_url: (proxySupported && proxyUrl.trim()) || undefined,
     })
   }
 
@@ -94,17 +97,19 @@ export function CreateDeviceDialog() {
               onChange={(event) => setWebhookSecret(event.target.value)}
             />
           </div>
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="device-proxy">Proxy URL (optional, gowa v10+)</Label>
-            <Input
-              id="device-proxy"
-              type="password"
-              autoComplete="off"
-              placeholder="socks5://user:pass@host:1080"
-              value={proxyUrl}
-              onChange={(event) => setProxyUrl(event.target.value)}
-            />
-          </div>
+          {proxySupported && (
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="device-proxy">Proxy URL (optional)</Label>
+              <Input
+                id="device-proxy"
+                type="password"
+                autoComplete="off"
+                placeholder="socks5://user:pass@host:1080"
+                value={proxyUrl}
+                onChange={(event) => setProxyUrl(event.target.value)}
+              />
+            </div>
+          )}
           <DialogFooter>
             <Button type="submit" disabled={mutation.isPending}>
               {mutation.isPending && <Loader2 className="size-4 animate-spin" />}

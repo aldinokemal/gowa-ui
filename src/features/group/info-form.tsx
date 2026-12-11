@@ -159,7 +159,9 @@ export function GroupOverview({
 
       <div className="grid grid-cols-2 gap-3">
         <StatTile label="Participants" value={String(data.participant_count)} />
-        <StatTile label="Admins" value={String(data.admin_count)} />
+        {data.admin_count !== undefined && (
+          <StatTile label="Admins" value={String(data.admin_count)} />
+        )}
       </div>
 
       {badges.length > 0 && (

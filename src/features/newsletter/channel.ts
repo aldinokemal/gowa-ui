@@ -43,5 +43,6 @@ export function useChannelMembership<T>(
     }
   }, [member, hasNextPage, fetchNextPage, isFetching, isError])
 
-  return isError ? undefined : member
+  // Loaded rows still answer the question after a failed background refetch.
+  return member
 }

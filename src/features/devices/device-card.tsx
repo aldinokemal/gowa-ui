@@ -63,7 +63,9 @@ export function DeviceCard({
   const [chatwootOpen, setChatwootOpen] = useState(false)
   const [proxyOpen, setProxyOpen] = useState(false)
   // The server registers the Chatwoot config routes only when CHATWOOT_ENABLED is on.
-  const chatwootEnabled = useAppInfo().data?.chatwoot_enabled ?? false
+  const info = useAppInfo().data
+  const chatwootEnabled = info?.chatwoot_enabled ?? false
+  const proxySupported = info?.device_proxy ?? false
   const selected = selectedDeviceId === device.id
   const avatar = useDeviceAvatar(device)
 
@@ -160,9 +162,11 @@ export function DeviceCard({
               <DropdownMenuItem onClick={() => setWebhookOpen(true)}>
                 <Webhook className="size-4" /> Webhook
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setProxyOpen(true)}>
-                <Network className="size-4" /> Proxy
-              </DropdownMenuItem>
+              {proxySupported && (
+                <DropdownMenuItem onClick={() => setProxyOpen(true)}>
+                  <Network className="size-4" /> Proxy
+                </DropdownMenuItem>
+              )}
               {chatwootEnabled && (
                 <DropdownMenuItem onClick={() => setChatwootOpen(true)}>
                   <Headset className="size-4" /> Chatwoot

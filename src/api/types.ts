@@ -37,6 +37,10 @@ export interface AppInfo {
   chatwoot_enabled: boolean
   /** Absent on servers that predate the scheduler, so the UI hides it there. */
   scheduled_sends?: boolean
+  /** v10: devices accept their own proxy. v9 silently drops proxy_url. */
+  device_proxy?: boolean
+  /** v10: device webhooks accept custom headers and several comma-separated URLs. */
+  webhook_headers?: boolean
 }
 
 export interface LoginQr {

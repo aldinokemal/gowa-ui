@@ -21,7 +21,9 @@ describe('passkey confirmation', () => {
     const post = vi.spyOn(http, 'post').mockResolvedValue({ data: {} })
     await passkeyConfirm('office/b')
     expect(post).toHaveBeenCalledTimes(1)
-    expect(post).toHaveBeenCalledWith('/devices/office%2Fb/passkey/confirm')
+    expect(post).toHaveBeenCalledWith('/devices/office%2Fb/passkey/confirm', undefined, {
+      headers: { 'X-Device-Id': 'office%2Fb' },
+    })
   })
 
   it('falls back to the header route on a version 9 server', async () => {
