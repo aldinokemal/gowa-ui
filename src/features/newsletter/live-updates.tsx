@@ -1,3 +1,4 @@
+import { requireDeviceId } from '@/lib/connection-guard'
 import { useEffect, useMemo } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
@@ -27,7 +28,7 @@ function useLiveUpdates() {
   const device = useSelectedDevice()
   return useListPages({
     queryKey: ['newsletter-live-updates', device],
-    queryFn: (offset) => listLiveUpdates(offset, device!),
+    queryFn: (offset) => listLiveUpdates(offset, requireDeviceId(device)),
     enabled: !!device,
     // GOWA renews each subscription about every 90 seconds
     refetchInterval: 30_000,
@@ -91,7 +92,7 @@ export function LiveUpdatesList() {
   }, [unnamed, hasNextPage, isFetching, isError, fetchNextPage])
 
   if (live.isLoading) return <Skeleton className="h-16" />
-  if (live.error && !live.data)
+  if (live.error && !live.rows.length)
     return <p className="text-destructive text-sm">{toApiError(live.error).message}</p>
 
   const items = live.rows
@@ -105,6 +106,28 @@ export function LiveUpdatesList() {
 
   return (
     <>
+      {live.error && !live.isFetchNextPageError && (
+        <p role="alert" className="text-destructive text-sm">
+          {toApiError(live.error).message}
+        </p>
+      )}
+      {unnamed && followed.isError && (
+        <div role="alert" className="text-destructive text-sm">
+          Could not load channel names. {toApiError(followed.error).message}
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={followed.isFetching}
+            onClick={() => {
+              if (followed.isFetchNextPageError) void followed.fetchNextPage()
+              else void followed.refetch()
+            }}
+          >
+            Retry names
+          </Button>
+        </div>
+      )}
       <ul className="flex flex-col divide-y">
         {items.map((item) => (
           <LiveUpdateRow

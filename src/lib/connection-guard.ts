@@ -9,3 +9,8 @@ export function assertActiveConnection(connectionId: string | null): void {
     )
   }
 }
+
+export function requireDeviceId(device: string | null): string {
+  if (!device) throw new Error('No device selected')
+  return device
+}

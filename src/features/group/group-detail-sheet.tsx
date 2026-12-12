@@ -1,3 +1,4 @@
+import { requireDeviceId } from '@/lib/connection-guard'
 import { Separator } from '@/components/ui/separator'
 import {
   Sheet,
@@ -42,7 +43,7 @@ export function GroupDetailSheet({
   const device = useSelectedDevice()
   const info = usePrivateQuery({
     queryKey: ['group-info', device, groupJid],
-    queryFn: () => getGroupInfo(groupJid, device!),
+    queryFn: () => getGroupInfo(groupJid, requireDeviceId(device)),
     enabled: !!device && !!groupJid,
   })
 
@@ -50,14 +51,21 @@ export function GroupDetailSheet({
     <Sheet open={!!group} onOpenChange={onOpenChange}>
       <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-xl">
         <SheetHeader>
-          <SheetTitle className="truncate pr-8">{group?.name || 'Group'}</SheetTitle>
+          <SheetTitle className="truncate pr-8">
+            {info.data?.name || group?.name || 'Group'}
+          </SheetTitle>
           <SheetDescription asChild>
             <IdText value={groupJid} />
           </SheetDescription>
         </SheetHeader>
         {group && (
           <div className="px-4 pb-6">
-            <Tabs defaultValue="overview">
+            <Tabs
+              defaultValue="overview"
+              onValueChange={(tab) => {
+                if (tab === 'overview' && device) void info.refetch()
+              }}
+            >
               <TabsList className="w-full">
                 <TabsTrigger value="overview">Overview</TabsTrigger>
                 <TabsTrigger value="participants">Participants</TabsTrigger>

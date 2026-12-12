@@ -1,3 +1,4 @@
+import { requireDeviceId } from '@/lib/connection-guard'
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import {
@@ -54,7 +55,7 @@ export function ParticipantsPanel({ groupJid }: { groupJid: string }) {
   const deviceId = useSelectedDevice()
   const list = useListPages({
     queryKey: ['group-participants', groupId, deviceId],
-    queryFn: (offset) => listParticipants(groupId, deviceId!, offset),
+    queryFn: (offset) => listParticipants(groupId, requireDeviceId(deviceId), offset),
     enabled: !!groupJid && !!deviceId,
   })
   const { rows: participants, isLoading, error } = list

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Loader2 } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { loginDevice } from '@/api/devices'
 import {
   Dialog,
@@ -62,8 +63,12 @@ export function LoginQrDialog({
       void requestQr(deviceId)
       return
     }
-    const timer = window.setTimeout(() => setSecondsLeft(secondsLeft - 1), 1_000)
-    return () => window.clearTimeout(timer)
+    const timer = window.setTimeout(() => {
+      setSecondsLeft(secondsLeft - 1)
+    }, 1_000)
+    return () => {
+      window.clearTimeout(timer)
+    }
   }, [deviceId, qr, secondsLeft, requestQr])
 
   const qrSrc = useMemo(() => {
@@ -84,7 +89,14 @@ export function LoginQrDialog({
         </DialogHeader>
         <div className="flex flex-col items-center gap-3">
           {error ? (
-            <p className="text-destructive py-8 text-center text-sm">{error}</p>
+            <>
+              <p role="alert" className="text-destructive text-center text-sm">
+                {error}
+              </p>
+              <Button type="button" variant="outline" onClick={() => void requestQr(deviceId)}>
+                Retry
+              </Button>
+            </>
           ) : qrSrc ? (
             <>
               <img

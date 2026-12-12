@@ -52,7 +52,9 @@ function DeviceGroups() {
       <GroupDetailSheet
         key={selected?.jid}
         group={selected}
-        onOpenChange={(open) => !open && setSelected(null)}
+        onOpenChange={(open) => {
+          if (!open) setSelected(null)
+        }}
       />
     </>
   )

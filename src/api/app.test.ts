@@ -38,7 +38,8 @@ describe('passkey confirmation', () => {
   })
 
   it('does not retry other failures', async () => {
-    vi.spyOn(http, 'post').mockRejectedValue(new Error('boom'))
+    const post = vi.spyOn(http, 'post').mockRejectedValueOnce(new Error('boom'))
     await expect(passkeyConfirm('office/b')).rejects.toThrow('boom')
+    expect(post).toHaveBeenCalledTimes(1)
   })
 })

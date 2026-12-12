@@ -1,3 +1,4 @@
+import { requireDeviceId } from '@/lib/connection-guard'
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Check, Loader2, X } from 'lucide-react'
@@ -26,7 +27,7 @@ export function ParticipantRequests({ groupJid }: { groupJid: string }) {
   const key = ['group-requests', groupJid, device]
   const list = useListPages({
     queryKey: key,
-    queryFn: (offset) => listParticipantRequests(groupJid, device!, offset),
+    queryFn: (offset) => listParticipantRequests(groupJid, requireDeviceId(device), offset),
     enabled: requested && !!device && !!groupJid,
   })
 
@@ -53,7 +54,10 @@ export function ParticipantRequests({ groupJid }: { groupJid: string }) {
         type="button"
         disabled={list.isFetching}
         className="self-start"
-        onClick={() => (requested ? void list.refetch() : setRequested(true))}
+        onClick={() => {
+          if (requested) void list.refetch()
+          else setRequested(true)
+        }}
       >
         {list.isFetching && <Loader2 className="size-4 animate-spin" />}
         Load requests

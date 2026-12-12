@@ -1,3 +1,4 @@
+import { requireDeviceId } from '@/lib/connection-guard'
 import { useEffect } from 'react'
 import { listNewsletters, type NewsletterMetadata } from '@/api/newsletter'
 import { useSelectedDevice } from '@/hooks/use-device-guard'
@@ -11,7 +12,7 @@ export function useFollowedNewsletters() {
   const device = useSelectedDevice()
   return useListPages({
     queryKey: ['newsletters', device],
-    queryFn: (offset) => listNewsletters(offset, device!),
+    queryFn: (offset) => listNewsletters(offset, requireDeviceId(device)),
     enabled: !!device,
   })
 }

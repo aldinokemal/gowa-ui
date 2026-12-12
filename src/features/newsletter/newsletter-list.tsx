@@ -17,7 +17,7 @@ export function NewsletterList() {
   const [openChannel, setOpenChannel] = useState<NewsletterMetadata | null>(null)
 
   if (isLoading) return <Skeleton className="h-24" />
-  if (error && !query.data)
+  if (error && !items.length)
     return <p className="text-destructive text-sm">{toApiError(error).message}</p>
 
   if (items.length === 0)
@@ -25,6 +25,11 @@ export function NewsletterList() {
 
   return (
     <>
+      {error && !query.isFetchNextPageError && (
+        <p role="alert" className="text-destructive text-sm">
+          {toApiError(error).message}
+        </p>
+      )}
       <ul className="flex flex-col divide-y">
         {items.map((item) => (
           <FollowedChannel key={item.id} channel={item} onOpen={() => setOpenChannel(item)} />

@@ -38,7 +38,7 @@ describe('group lists on v9 and v10', () => {
     const get = reply({ data: [row], pagination: paging })
     expect(await listMyGroups(device, 25, 'Office')).toEqual({ data: [row], pagination: paging })
     expect(get).toHaveBeenCalledWith('/user/my/groups', {
-      params: { search: 'Office', offset: 25 },
+      params: { search: 'Office', limit: 25, offset: 25 },
       headers: { 'X-Device-Id': 'office%2Fb' },
     })
   })
@@ -56,7 +56,7 @@ describe('group lists on v9 and v10', () => {
       pagination: paging,
     })
     expect(get).toHaveBeenLastCalledWith('/group/participants', {
-      params: { group_id: group, offset: 25 },
+      params: { group_id: group, limit: 25, offset: 25 },
       headers: { 'X-Device-Id': 'office%2Fb' },
     })
   })
@@ -69,6 +69,10 @@ describe('group lists on v9 and v10', () => {
       data: [request],
       pagination: paging,
     })
+    expect(get).toHaveBeenLastCalledWith('/group/participant-requests', {
+      params: { group_id: group, limit: 25, offset: 25 },
+      headers: { 'X-Device-Id': 'office%2Fb' },
+    })
   })
 
   it('keeps detail fields and exports the whole group independently of paging', async () => {
@@ -79,8 +83,9 @@ describe('group lists on v9 and v10', () => {
       is_locked: true,
       is_announce: true,
     })
-    get.mockResolvedValueOnce({ data: new Blob(['participants']) })
-    await exportParticipantsCsv(group)
+    const csv = new Blob(['participants'])
+    get.mockResolvedValueOnce({ data: csv })
+    expect(await exportParticipantsCsv(group)).toBe(csv)
     expect(get).toHaveBeenLastCalledWith('/group/participants/export', {
       params: { group_id: group },
       responseType: 'blob',

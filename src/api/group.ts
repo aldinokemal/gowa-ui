@@ -177,7 +177,7 @@ export async function listMyGroups(
     pagination?: Pagination
   }>(
     http.get('/user/my/groups', {
-      params: { offset, ...(search && { search }) },
+      params: { limit: 25, offset, ...(search && { search }) },
       headers: { 'X-Device-Id': encodeURIComponent(deviceId) },
     }),
   )
@@ -232,7 +232,7 @@ export async function listParticipants(
 ): Promise<ListPage<GroupParticipant>> {
   const response = await results<GroupParticipantsResult | ListPage<GroupParticipant>>(
     http.get('/group/participants', {
-      params: { group_id: groupId, offset },
+      params: { group_id: groupId, limit: 25, offset },
       headers: { 'X-Device-Id': encodeURIComponent(deviceId) },
     }),
   )
@@ -274,7 +274,7 @@ export async function listParticipantRequests(
     ParticipantRequestEntry[] | null | ListPage<ParticipantRequestEntry>
   >(
     http.get('/group/participant-requests', {
-      params: { group_id: groupId, offset },
+      params: { group_id: groupId, limit: 25, offset },
       headers: { 'X-Device-Id': encodeURIComponent(deviceId) },
     }),
   )

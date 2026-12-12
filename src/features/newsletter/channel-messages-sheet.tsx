@@ -1,3 +1,4 @@
+import { requireDeviceId } from '@/lib/connection-guard'
 import { useState } from 'react'
 import {
   useInfiniteQuery,
@@ -78,7 +79,7 @@ function ChannelMessages({ newsletterId }: { newsletterId: string }) {
       trackedQueryFn(connectionId, () =>
         getNewsletterMessages(
           { newsletter_id: newsletterId, count: CHANNEL_PAGE_SIZE, before: pageParam },
-          device!,
+          requireDeviceId(device),
         ),
       )(),
     enabled: !!device && connectionId !== null,
@@ -91,7 +92,7 @@ function ChannelMessages({ newsletterId }: { newsletterId: string }) {
   )
 
   const refresh = useActionMutation(
-    (_: void) =>
+    () =>
       loadVisibleCounters(
         messages.map((message) => message.server_id),
         (after) =>
@@ -102,7 +103,7 @@ function ChannelMessages({ newsletterId }: { newsletterId: string }) {
                 after,
                 count: CHANNEL_PAGE_SIZE,
               },
-              device!,
+              requireDeviceId(device),
             ),
           )(),
       ),
@@ -143,7 +144,7 @@ function ChannelMessages({ newsletterId }: { newsletterId: string }) {
           variant="outline"
           size="sm"
           disabled={refresh.isPending || messages.length === 0}
-          onClick={() => refresh.mutate()}
+          onClick={() => refresh.mutate(undefined)}
         >
           {refresh.isPending ? (
             <Loader2 className="size-4 animate-spin" />

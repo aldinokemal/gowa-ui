@@ -217,15 +217,16 @@ export function MessageView({ chat, deviceId }: { chat: ChatInfo; deviceId: stri
 
       <div ref={messageList} className="min-h-0 flex-1">
         <ScrollArea className="bg-muted/40 size-full rounded-lg border p-3">
+          {query.isError && (
+            <p role="alert" className="text-destructive p-4 text-sm">
+              {toApiError(query.error).message}
+            </p>
+          )}
           {query.isLoading ? (
             <div className="flex justify-center p-6">
               <Loader2 className="text-muted-foreground size-5 animate-spin" />
             </div>
-          ) : query.isError ? (
-            <p role="alert" className="text-destructive p-4 text-sm">
-              {toApiError(query.error).message}
-            </p>
-          ) : messages.length === 0 ? (
+          ) : query.isError && !query.data ? null : messages.length === 0 ? (
             <div className="text-muted-foreground flex flex-col gap-1 p-6 text-center text-sm">
               <p>No messages stored for this chat yet.</p>
               <p className="text-xs">

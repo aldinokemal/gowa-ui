@@ -1,3 +1,4 @@
+import { requireDeviceId } from '@/lib/connection-guard'
 import { useState, type FormEvent } from 'react'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { Loader2, Search } from 'lucide-react'
@@ -51,7 +52,10 @@ export function ChannelDirectory() {
     queryKey: ['newsletter-directory', device, params, connectionId],
     queryFn: ({ pageParam }) =>
       trackedQueryFn(connectionId, () =>
-        searchNewsletterDirectory({ ...params, limit: 25, cursor: pageParam }, device!),
+        searchNewsletterDirectory(
+          { ...params, limit: 25, cursor: pageParam },
+          requireDeviceId(device),
+        ),
       )(),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last, _pages, _cursor, cursors) =>

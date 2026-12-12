@@ -39,7 +39,8 @@ describe('contact list compatibility', () => {
     const first = await listContacts('desk/a', 0)
     const next = nextListOffset(first)
     expect(next).toBe(25)
-    const last = await listContacts('desk/a', next!)
+    if (next === undefined) throw new Error('Missing second page')
+    const last = await listContacts('desk/a', next)
     expect([...first.data, ...last.data]).toEqual(contacts)
     expect(nextListOffset(last)).toBeUndefined()
     for (const [index, offset] of [0, 25].entries()) {

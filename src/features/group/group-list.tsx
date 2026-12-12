@@ -1,3 +1,4 @@
+import { requireDeviceId } from '@/lib/connection-guard'
 import { useDeferredValue, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ChevronRight, LogOut, RefreshCw, Search, Users } from 'lucide-react'
@@ -39,13 +40,13 @@ export function GroupDirectory({ onSelect }: { onSelect: (group: MyGroup) => voi
   const term = useDeferredValue(search.trim())
   const all = useListPages({
     queryKey: ['groups', deviceId],
-    queryFn: (offset) => listMyGroups(deviceId!, offset),
+    queryFn: (offset) => listMyGroups(requireDeviceId(deviceId), offset),
     enabled: !!deviceId,
   })
   const paged = all.data?.pages[0]?.pagination !== undefined
   const matches = useListPages({
     queryKey: ['groups', deviceId, term],
-    queryFn: (offset) => listMyGroups(deviceId!, offset, term),
+    queryFn: (offset) => listMyGroups(requireDeviceId(deviceId), offset, term),
     enabled: !!deviceId && paged && !!term,
   })
   const list = paged && term ? matches : all
@@ -137,8 +138,8 @@ export function GroupDirectory({ onSelect }: { onSelect: (group: MyGroup) => voi
                   <p className="truncate font-medium">{group.name || shortId(group.jid)}</p>
                   <IdText value={shortId(group.jid)} />
                   <p className="text-muted-foreground text-xs">
-                    {group.participant_count} participant{group.participant_count === 1 ? '' : 's'} ·{' '}
-                    {formatDate(group.created_at)}
+                    {group.participant_count} participant{group.participant_count === 1 ? '' : 's'}{' '}
+                    · {formatDate(group.created_at)}
                   </p>
                 </div>
                 <Button
@@ -173,7 +174,9 @@ export function GroupDirectory({ onSelect }: { onSelect: (group: MyGroup) => voi
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
-              onClick={() => leaveTarget && leave.mutate({ group_id: leaveTarget.jid })}
+              onClick={() => {
+                if (leaveTarget) leave.mutate({ group_id: leaveTarget.jid })
+              }}
               className="bg-destructive hover:bg-destructive/90 text-white"
             >
               Leave
