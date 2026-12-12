@@ -9,11 +9,20 @@ export const http = axios.create({ timeout: 45_000 })
 
 type GuardedConfig = InternalAxiosRequestConfig & { gowaConnectionId?: string | null }
 
+function hasDeviceCredentials(data: unknown): boolean {
+  if (!data || typeof data !== 'object') return false
+  if ('webhook_secret' in data && data.webhook_secret) return true
+  if ('webhook_headers' in data && data.webhook_headers && Object.keys(data.webhook_headers).length)
+    return true
+  return 'proxy_url' in data && typeof data.proxy_url === 'string' && data.proxy_url.includes('@')
+}
+
 http.interceptors.request.use(
   (config) => {
     const { baseUrl, username, password, allowInsecureHttp, connectionId } =
       useConnection.getState()
-    const hasCredentials = hasBasicCredentials(username, password)
+    const hasCredentials =
+      hasBasicCredentials(username, password) || hasDeviceCredentials(config.data)
     if (baseUrl && refusesInsecureCredentials(baseUrl, hasCredentials, allowInsecureHttp)) {
       throw new TransportGuardError(
         'INSECURE_TRANSPORT',

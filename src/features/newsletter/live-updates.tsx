@@ -1,3 +1,5 @@
+import { requireDeviceId } from '@/lib/connection-guard'
+import { useEffect, useMemo } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
 import {
@@ -14,14 +16,19 @@ import { useActionMutation } from '@/hooks/use-action-mutation'
 import { useSelectedDevice } from '@/hooks/use-device-guard'
 import { toApiError } from '@/lib/api-error'
 import { formatDate } from '@/lib/format'
-import { usePrivateQuery } from '@/lib/private-query'
-import { channelName, useFollowedNewsletters } from '@/features/newsletter/channel'
+import { useListPages } from '@/hooks/use-list-pages'
+import { ListMore } from '@/components/shared/list-more'
+import {
+  channelName,
+  useChannelMembership,
+  useFollowedNewsletters,
+} from '@/features/newsletter/channel'
 
 function useLiveUpdates() {
   const device = useSelectedDevice()
-  return usePrivateQuery({
+  return useListPages({
     queryKey: ['newsletter-live-updates', device],
-    queryFn: listLiveUpdates,
+    queryFn: (offset) => listLiveUpdates(offset, requireDeviceId(device)),
     enabled: !!device,
     // GOWA renews each subscription about every 90 seconds
     refetchInterval: 30_000,
@@ -44,7 +51,16 @@ export function LiveUpdatesSwitch({ newsletterId }: { newsletterId: string }) {
     successMessage: 'Live updates on',
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['newsletter-live-updates'] }),
   })
-  const active = live.data?.some((item) => item.newsletter_id === newsletterId) ?? false
+  const active = useChannelMembership(live, newsletterId, (item) => item.newsletter_id)
+  if (active === undefined) {
+    return live.isError ? (
+      <Button variant="outline" size="sm" onClick={() => void live.refetch()}>
+        Retry live status
+      </Button>
+    ) : (
+      <span className="text-muted-foreground text-sm">Checking live updates…</span>
+    )
+  }
 
   return (
     <label className="flex items-center gap-2 text-sm">
@@ -61,12 +77,25 @@ export function LiveUpdatesSwitch({ newsletterId }: { newsletterId: string }) {
 export function LiveUpdatesList() {
   const live = useLiveUpdates()
   const followed = useFollowedNewsletters()
+  const names = useMemo(
+    () => new Map(followed.rows.map((item) => [item.id, channelName(item)])),
+    [followed.rows],
+  )
+  // Names come from the followed list, which is paged on v10: load further pages
+  // until every subscribed channel has its name.
+  const unnamed = live.rows.some((item) => !names.has(item.newsletter_id))
+  const { hasNextPage, isFetching, isError, fetchNextPage } = followed
+  useEffect(() => {
+    if (unnamed && hasNextPage && !isFetching && !isError) {
+      void fetchNextPage({ cancelRefetch: false })
+    }
+  }, [unnamed, hasNextPage, isFetching, isError, fetchNextPage])
 
   if (live.isLoading) return <Skeleton className="h-16" />
-  if (live.error)
+  if (live.error && !live.rows.length)
     return <p className="text-destructive text-sm">{toApiError(live.error).message}</p>
 
-  const items = live.data ?? []
+  const items = live.rows
   if (items.length === 0)
     return (
       <p className="text-muted-foreground text-sm">
@@ -75,14 +104,41 @@ export function LiveUpdatesList() {
       </p>
     )
 
-  const names = new Map(followed.data?.data?.map((item) => [item.id, channelName(item)]))
-
   return (
-    <ul className="flex flex-col divide-y">
-      {items.map((item) => (
-        <LiveUpdateRow key={item.newsletter_id} item={item} name={names.get(item.newsletter_id)} />
-      ))}
-    </ul>
+    <>
+      {live.error && !live.isFetchNextPageError && (
+        <p role="alert" className="text-destructive text-sm">
+          {toApiError(live.error).message}
+        </p>
+      )}
+      {unnamed && followed.isError && (
+        <div role="alert" className="text-destructive text-sm">
+          Could not load channel names. {toApiError(followed.error).message}
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={followed.isFetching}
+            onClick={() => {
+              if (followed.isFetchNextPageError) void followed.fetchNextPage()
+              else void followed.refetch()
+            }}
+          >
+            Retry names
+          </Button>
+        </div>
+      )}
+      <ul className="flex flex-col divide-y">
+        {items.map((item) => (
+          <LiveUpdateRow
+            key={item.newsletter_id}
+            item={item}
+            name={names.get(item.newsletter_id)}
+          />
+        ))}
+      </ul>
+      <ListMore query={live} />
+    </>
   )
 }
 

@@ -8,8 +8,8 @@ import { useDevices } from '@/hooks/use-devices'
 
 export function MyProfileCard() {
   const deviceId = useSelectedDevice()
-  const { data: devices } = useDevices()
-  const device = devices?.find((item) => item.id === deviceId)
+  const { rows: devices } = useDevices()
+  const device = devices.find((item) => item.id === deviceId)
   const avatar = useDeviceAvatar(device)
 
   return (

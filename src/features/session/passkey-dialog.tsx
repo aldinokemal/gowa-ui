@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/dialog'
 import { toApiError } from '@/lib/api-error'
 import { onWsEvent } from '@/lib/events'
+import { useDeviceStore } from '@/stores/device'
 
 interface PasskeyPrompt {
   deviceId: string
@@ -23,22 +24,26 @@ export function PasskeyDialog() {
   const [prompt, setPrompt] = useState<PasskeyPrompt | null>(null)
   const [confirming, setConfirming] = useState(false)
 
-  useEffect(
-    () =>
-      onWsEvent((event) => {
-        if (event.code === 'PASSKEY_CONFIRMATION') {
-          const result = event.result as { device_id?: string; code?: string } | null
-          if (result?.device_id && result.code) {
-            setPrompt({ deviceId: result.device_id, code: result.code })
-          }
-        }
-        if (event.code === 'PASSKEY_ERROR') {
-          toast.error(event.message || 'Passkey pairing failed')
-          setPrompt(null)
-        }
-      }),
-    [],
-  )
+  const deviceId = useDeviceStore((state) => state.selectedDeviceId)
+
+  useEffect(() => {
+    setPrompt(null)
+    return onWsEvent((event) => {
+      const result = event.result as {
+        device_id?: string
+        code?: string
+        skip_handoff_ux?: boolean
+      } | null
+      if (!deviceId || result?.device_id !== deviceId) return
+      if (event.code === 'PASSKEY_CONFIRMATION') {
+        setPrompt(result.code && !result.skip_handoff_ux ? { deviceId, code: result.code } : null)
+      }
+      if (event.code === 'PASSKEY_ERROR' || event.code === 'LOGIN_SUCCESS') {
+        if (event.code === 'PASSKEY_ERROR') toast.error(event.message || 'Passkey pairing failed')
+        setPrompt(null)
+      }
+    })
+  }, [deviceId])
 
   const confirm = async () => {
     if (!prompt) return

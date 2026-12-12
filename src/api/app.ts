@@ -1,4 +1,5 @@
 import type { AppInfo } from '@/api/types'
+import { toApiError } from '@/lib/api-error'
 import { http, results } from '@/lib/http'
 
 export async function appInfo(): Promise<AppInfo> {
@@ -34,7 +35,16 @@ export async function appMetrics(): Promise<AppMetrics> {
 }
 
 export async function passkeyConfirm(deviceId: string): Promise<void> {
-  await http.post('/app/passkey/confirm', undefined, {
-    headers: { 'X-Device-Id': encodeURIComponent(deviceId) },
-  })
+  try {
+    // The header keeps v9's device middleware from rejecting the probe before its 404.
+    await http.post(`/devices/${encodeURIComponent(deviceId)}/passkey/confirm`, undefined, {
+      headers: { 'X-Device-Id': encodeURIComponent(deviceId) },
+    })
+  } catch (error) {
+    // v9 servers have only the header-scoped route.
+    if (toApiError(error).status !== 404) throw error
+    await http.post('/app/passkey/confirm', undefined, {
+      headers: { 'X-Device-Id': encodeURIComponent(deviceId) },
+    })
+  }
 }

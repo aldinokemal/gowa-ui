@@ -1,3 +1,4 @@
+import { requireDeviceId } from '@/lib/connection-guard'
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import {
@@ -30,7 +31,9 @@ import {
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { toApiError } from '@/lib/api-error'
-import { usePrivateQuery } from '@/lib/private-query'
+import { useSelectedDevice } from '@/hooks/use-device-guard'
+import { useListPages } from '@/hooks/use-list-pages'
+import { ListMore } from '@/components/shared/list-more'
 
 /** Split an input into a trimmed list, one entry per comma. */
 function parseList(text: string): string[] {
@@ -49,11 +52,13 @@ export function ParticipantsPanel({ groupJid }: { groupJid: string }) {
   const [newParticipants, setNewParticipants] = useState('')
   const groupId = groupJid
 
-  const { data, isLoading, error } = usePrivateQuery({
-    queryKey: ['group-participants', groupId],
-    queryFn: () => listParticipants({ group_id: groupId }),
-    enabled: !!groupJid,
+  const deviceId = useSelectedDevice()
+  const list = useListPages({
+    queryKey: ['group-participants', groupId, deviceId],
+    queryFn: (offset) => listParticipants(groupId, requireDeviceId(deviceId), offset),
+    enabled: !!groupJid && !!deviceId,
   })
+  const { rows: participants, isLoading, error } = list
 
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: ['group-participants', groupId] })
@@ -104,8 +109,6 @@ export function ParticipantsPanel({ groupJid }: { groupJid: string }) {
     onError: (mutationError) => toast.error(toApiError(mutationError).message),
   })
 
-  const participants = data?.participants ?? []
-
   return (
     <div className="flex flex-col gap-4">
       <form
@@ -144,7 +147,7 @@ export function ParticipantsPanel({ groupJid }: { groupJid: string }) {
         </Button>
       </form>
 
-      {error && (
+      {error && !list.isFetchNextPageError && (
         <p className="text-destructive text-sm">
           Failed to load participants: {toApiError(error).message}
         </p>
@@ -158,7 +161,7 @@ export function ParticipantsPanel({ groupJid }: { groupJid: string }) {
         </div>
       )}
 
-      {!isLoading && !error && (
+      {list.data && (
         <div>
           <div className="flex flex-col divide-y">
             {participants.map((participant) => (
@@ -219,6 +222,7 @@ export function ParticipantsPanel({ groupJid }: { groupJid: string }) {
           </div>
         </div>
       )}
+      <ListMore query={list} />
     </div>
   )
 }

@@ -1,10 +1,10 @@
 import { listDevices } from '@/api/devices'
-import { usePrivateQuery } from '@/lib/private-query'
+import { useListPages } from '@/hooks/use-list-pages'
 import { useConnection } from '@/stores/connection'
 
 export function useDevices() {
   const status = useConnection((state) => state.status)
-  return usePrivateQuery({
+  return useListPages({
     queryKey: ['devices'],
     queryFn: listDevices,
     enabled: status === 'connected',

@@ -6,7 +6,11 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useActionMutation } from '@/hooks/use-action-mutation'
 import { formatDay } from '@/lib/format'
-import { channelName, useFollowedNewsletters } from '@/features/newsletter/channel'
+import {
+  channelName,
+  useChannelMembership,
+  useFollowedNewsletters,
+} from '@/features/newsletter/channel'
 
 const countFormat = new Intl.NumberFormat(undefined, { notation: 'compact' })
 
@@ -46,7 +50,17 @@ export function FollowButton({ newsletterId }: { newsletterId: string }) {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['newsletters'] }),
   })
 
-  if (followed.data?.data?.some((item) => item.id === newsletterId)) {
+  const member = useChannelMembership(followed, newsletterId, (item) => item.id)
+  if (member === undefined) {
+    return followed.isError ? (
+      <Button variant="outline" size="sm" onClick={() => void followed.refetch()}>
+        Retry follow status
+      </Button>
+    ) : (
+      <Loader2 className="size-4 animate-spin" aria-label="Checking follow status" role="status" />
+    )
+  }
+  if (member) {
     return <Badge variant="secondary">Following</Badge>
   }
 

@@ -1,4 +1,6 @@
-import { type FormEvent } from 'react'
+import { requireDeviceId } from '@/lib/connection-guard'
+import { useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { Check, Loader2, X } from 'lucide-react'
 import {
   approveParticipantRequests,
@@ -8,6 +10,10 @@ import {
 import { Button } from '@/components/ui/button'
 import { useActionMutation } from '@/hooks/use-action-mutation'
 import { formatDate } from '@/lib/format'
+import { toApiError } from '@/lib/api-error'
+import { useSelectedDevice } from '@/hooks/use-device-guard'
+import { useListPages } from '@/hooks/use-list-pages'
+import { ListMore } from '@/components/shared/list-more'
 
 /** Strip the @server suffix from a JID for compact display. */
 function shortId(jid: string): string {
@@ -15,8 +21,14 @@ function shortId(jid: string): string {
 }
 
 export function ParticipantRequests({ groupJid }: { groupJid: string }) {
-  const load = useActionMutation(listParticipantRequests, {
-    successMessage: 'Loaded requests',
+  const [requested, setRequested] = useState(false)
+  const device = useSelectedDevice()
+  const queryClient = useQueryClient()
+  const key = ['group-requests', groupJid, device]
+  const list = useListPages({
+    queryKey: key,
+    queryFn: (offset) => listParticipantRequests(groupJid, requireDeviceId(device), offset),
+    enabled: requested && !!device && !!groupJid,
   })
 
   const decide = useActionMutation(
@@ -27,26 +39,32 @@ export function ParticipantRequests({ groupJid }: { groupJid: string }) {
       }),
     {
       successMessage: 'Request handled',
-      onSuccess: () => load.mutate({ group_id: groupJid }),
+      onSuccess: () => {
+        void queryClient.invalidateQueries({ queryKey: key })
+      },
     },
   )
 
-  const onSubmit = (event: FormEvent) => {
-    event.preventDefault()
-    load.mutate({ group_id: groupJid })
-  }
-
-  const requests = load.data
+  const requests = list.data && list.rows
   const pendingJid = decide.isPending ? decide.variables?.jid : undefined
 
   return (
     <div className="flex flex-col gap-4">
-      <form className="flex flex-col gap-4" onSubmit={onSubmit}>
-        <Button type="submit" disabled={load.isPending} className="self-start">
-          {load.isPending && <Loader2 className="size-4 animate-spin" />}
-          Load requests
-        </Button>
-      </form>
+      <Button
+        type="button"
+        disabled={list.isFetching}
+        className="self-start"
+        onClick={() => {
+          if (requested) void list.refetch()
+          else setRequested(true)
+        }}
+      >
+        {list.isFetching && <Loader2 className="size-4 animate-spin" />}
+        Load requests
+      </Button>
+      {list.error && !list.isFetchNextPageError && (
+        <p className="text-destructive text-sm">{toApiError(list.error).message}</p>
+      )}
 
       {requests && requests.length === 0 && (
         <p className="text-muted-foreground text-sm">No pending requests.</p>
@@ -56,7 +74,7 @@ export function ParticipantRequests({ groupJid }: { groupJid: string }) {
         <ul className="flex flex-col gap-2">
           {requests.map((request) => (
             <li
-              key={request.jid}
+              key={`${request.jid}/${request.requested_at}`}
               className="flex items-center justify-between gap-2 rounded-md border p-3"
             >
               <div className="min-w-0">
@@ -96,6 +114,7 @@ export function ParticipantRequests({ groupJid }: { groupJid: string }) {
           ))}
         </ul>
       )}
+      <ListMore query={list} />
     </div>
   )
 }

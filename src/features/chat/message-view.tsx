@@ -17,10 +17,12 @@ import { chatDisplayName, senderDisplayName } from '@/features/chat/display-name
 import { useActionMutation } from '@/hooks/use-action-mutation'
 import { formatDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import { toApiError } from '@/lib/api-error'
 import { ScheduleFields } from '@/features/send/schedule-fields'
 import { useScheduleDraft } from '@/features/send/use-schedule-draft'
 
-const PAGE_SIZE = 30
+const PAGE_SIZE = 25
+const HISTORY_REQUEST_COUNT = 30
 // The phone answers a history request later, through history sync. Poll for a
 // while afterwards so the older messages show up without a reload.
 const HISTORY_POLL_MS = 3_000
@@ -168,10 +170,13 @@ export function MessageView({ chat, deviceId }: { chat: ChatInfo; deviceId: stri
     return id === undefined ? undefined : (messagesById.get(id) ?? null)
   }
 
-  const historyMutation = useActionMutation(() => requestChatHistory(chat.jid, PAGE_SIZE), {
-    successMessage: 'Asked the phone for older messages; they appear once it answers',
-    onSuccess: () => setHistoryPollUntil(Date.now() + HISTORY_POLL_WINDOW_MS),
-  })
+  const historyMutation = useActionMutation(
+    () => requestChatHistory(chat.jid, HISTORY_REQUEST_COUNT),
+    {
+      successMessage: 'Asked the phone for older messages; they appear once it answers',
+      onSuccess: () => setHistoryPollUntil(Date.now() + HISTORY_POLL_WINDOW_MS),
+    },
+  )
 
   const onSend = (event: FormEvent) => {
     event.preventDefault()
@@ -212,11 +217,16 @@ export function MessageView({ chat, deviceId }: { chat: ChatInfo; deviceId: stri
 
       <div ref={messageList} className="min-h-0 flex-1">
         <ScrollArea className="bg-muted/40 size-full rounded-lg border p-3">
+          {query.isError && (
+            <p role="alert" className="text-destructive p-4 text-sm">
+              {toApiError(query.error).message}
+            </p>
+          )}
           {query.isLoading ? (
             <div className="flex justify-center p-6">
               <Loader2 className="text-muted-foreground size-5 animate-spin" />
             </div>
-          ) : messages.length === 0 ? (
+          ) : query.isError && !query.data ? null : messages.length === 0 ? (
             <div className="text-muted-foreground flex flex-col gap-1 p-6 text-center text-sm">
               <p>No messages stored for this chat yet.</p>
               <p className="text-xs">
@@ -263,7 +273,7 @@ export function MessageView({ chat, deviceId }: { chat: ChatInfo; deviceId: stri
             <Button
               variant="ghost"
               size="sm"
-              disabled={historyMutation.isPending}
+              disabled={historyMutation.isPending || query.isPlaceholderData}
               onClick={() => historyMutation.mutate(undefined)}
             >
               <History className="size-4" />
@@ -281,7 +291,7 @@ export function MessageView({ chat, deviceId }: { chat: ChatInfo; deviceId: stri
           <Button
             variant="outline"
             size="sm"
-            disabled={offset + PAGE_SIZE >= total}
+            disabled={query.isPlaceholderData || offset + PAGE_SIZE >= total}
             onClick={() => setOffset(offset + PAGE_SIZE)}
           >
             Older

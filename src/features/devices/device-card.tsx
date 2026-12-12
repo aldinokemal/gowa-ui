@@ -5,6 +5,7 @@ import {
   Headset,
   KeyRound,
   MoreVertical,
+  Network,
   QrCode,
   RefreshCw,
   Trash2,
@@ -34,6 +35,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { DeviceChatwootDialog } from '@/features/devices/chatwoot-dialog'
+import { DeviceProxyDialog } from '@/features/devices/proxy-dialog'
 import { StateBadge } from '@/features/devices/state-badge'
 import { DeviceWebhookDialog } from '@/features/devices/webhook-dialog'
 import { useAppInfo } from '@/hooks/use-app-info'
@@ -59,10 +61,19 @@ export function DeviceCard({
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [webhookOpen, setWebhookOpen] = useState(false)
   const [chatwootOpen, setChatwootOpen] = useState(false)
+  const [proxyOpen, setProxyOpen] = useState(false)
   // The server registers the Chatwoot config routes only when CHATWOOT_ENABLED is on.
-  const chatwootEnabled = useAppInfo().data?.chatwoot_enabled ?? false
+  const info = useAppInfo().data
+  const chatwootEnabled = info?.chatwoot_enabled ?? false
+  const proxySupported = info?.device_proxy ?? false
   const selected = selectedDeviceId === device.id
   const avatar = useDeviceAvatar(device)
+
+  const pair = (open: (device: RegistryDevice) => void) => {
+    // Pairing events only reach the socket subscribed to this slot.
+    selectDevice(device.id)
+    open(device)
+  }
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ['devices'] })
 
@@ -130,7 +141,13 @@ export function DeviceCard({
         </Button>
         <div className="flex items-center gap-1">
           {device.state !== 'logged_in' && (
-            <Button variant="outline" size="sm" onClick={() => onLoginQr(device)}>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                pair(onLoginQr)
+              }}
+            >
               <QrCode className="size-4" />
               Pair
             </Button>
@@ -142,10 +159,18 @@ export function DeviceCard({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={() => onLoginQr(device)}>
+              <DropdownMenuItem
+                onClick={() => {
+                  pair(onLoginQr)
+                }}
+              >
                 <QrCode className="size-4" /> Login with QR
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => onLoginCode(device)}>
+              <DropdownMenuItem
+                onClick={() => {
+                  pair(onLoginCode)
+                }}
+              >
                 <KeyRound className="size-4" /> Login with code
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => reconnect.mutate()}>
@@ -157,6 +182,15 @@ export function DeviceCard({
               <DropdownMenuItem onClick={() => setWebhookOpen(true)}>
                 <Webhook className="size-4" /> Webhook
               </DropdownMenuItem>
+              {proxySupported && (
+                <DropdownMenuItem
+                  onClick={() => {
+                    setProxyOpen(true)
+                  }}
+                >
+                  <Network className="size-4" /> Proxy
+                </DropdownMenuItem>
+              )}
               {chatwootEnabled && (
                 <DropdownMenuItem onClick={() => setChatwootOpen(true)}>
                   <Headset className="size-4" /> Chatwoot
@@ -172,6 +206,7 @@ export function DeviceCard({
       </CardFooter>
 
       <DeviceWebhookDialog device={device} open={webhookOpen} onOpenChange={setWebhookOpen} />
+      <DeviceProxyDialog device={device} open={proxyOpen} onOpenChange={setProxyOpen} />
       {chatwootEnabled && (
         <DeviceChatwootDialog device={device} open={chatwootOpen} onOpenChange={setChatwootOpen} />
       )}

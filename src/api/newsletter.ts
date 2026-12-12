@@ -1,4 +1,6 @@
 import { http, results } from '@/lib/http'
+import { listPage, type ListPage } from '@/lib/list-page'
+import type { Pagination } from '@/api/types'
 
 export interface NewsletterText {
   text: string
@@ -40,6 +42,8 @@ export interface NewsletterMessage {
 
 export interface NewsletterMessagesResponse {
   data: NewsletterMessage[]
+  next_before?: number
+  next_after?: number
 }
 
 export interface NewsletterMessagesParams {
@@ -108,20 +112,48 @@ export function getNewsletterInfo(params: NewsletterInfoParams): Promise<Newslet
   return results<NewsletterMetadata>(http.get('/newsletter/info', { params }))
 }
 
-export function searchNewsletterDirectory(params: DirectoryParams): Promise<DirectoryResponse> {
-  return results<DirectoryResponse>(http.get('/newsletter/directory', { params }))
+function deviceHeaders(deviceId: string) {
+  return { 'X-Device-Id': encodeURIComponent(deviceId) }
+}
+
+export async function listNewsletters(
+  offset: number,
+  deviceId: string,
+): Promise<ListPage<NewsletterMetadata>> {
+  const response = await results<{ data: NewsletterMetadata[] | null; pagination?: Pagination }>(
+    http.get('/user/my/newsletters', {
+      params: { limit: 25, offset },
+      headers: deviceHeaders(deviceId),
+    }),
+  )
+  return listPage(response.data, response.pagination)
+}
+
+export function searchNewsletterDirectory(
+  params: DirectoryParams,
+  deviceId: string,
+): Promise<DirectoryResponse> {
+  return results<DirectoryResponse>(
+    http.get('/newsletter/directory', { params, headers: deviceHeaders(deviceId) }),
+  )
 }
 
 export function getNewsletterMessages(
   params: NewsletterMessagesParams,
+  deviceId: string,
 ): Promise<NewsletterMessagesResponse> {
-  return results<NewsletterMessagesResponse>(http.get('/newsletter/messages', { params }))
+  return results<NewsletterMessagesResponse>(
+    http.get('/newsletter/messages', { params, headers: deviceHeaders(deviceId) }),
+  )
 }
 
 export function getNewsletterMessageUpdates(
   params: NewsletterMessageUpdatesParams,
+  deviceId: string,
 ): Promise<NewsletterMessagesResponse> {
-  return results<NewsletterMessagesResponse>(http.get('/newsletter/message-updates', { params }))
+  return results<NewsletterMessagesResponse>(
+    http.get('/newsletter/message-updates', { params, headers: deviceHeaders(deviceId) }),
+  )
 }
 
 export function downloadNewsletterMedia(
@@ -133,11 +165,20 @@ export function downloadNewsletterMedia(
   )
 }
 
-export async function listLiveUpdates(): Promise<LiveUpdatesSubscription[]> {
-  const response = await results<{ data: LiveUpdatesSubscription[] }>(
-    http.get('/newsletter/live-updates'),
+export async function listLiveUpdates(
+  offset: number,
+  deviceId: string,
+): Promise<ListPage<LiveUpdatesSubscription>> {
+  const response = await results<{
+    data: LiveUpdatesSubscription[] | null
+    pagination?: Pagination
+  }>(
+    http.get('/newsletter/live-updates', {
+      params: { limit: 25, offset },
+      headers: deviceHeaders(deviceId),
+    }),
   )
-  return response?.data ?? []
+  return listPage(response.data, response.pagination)
 }
 
 export function subscribeLiveUpdates(newsletter_id: string): Promise<LiveUpdatesSubscription> {

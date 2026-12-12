@@ -1,13 +1,15 @@
-import type { NewsletterMetadata } from '@/api/newsletter'
+import type { Pagination } from '@/api/types'
 import { exec, type ApiRequest } from '@/api/request'
 import { http, results } from '@/lib/http'
+import { listPage } from '@/lib/list-page'
 
+/** v10 keys; v9 sent the same fields capitalized. The dashboard only counts devices. */
 export interface UserInfoDevice {
-  User: string
-  Agent: number
-  Device: string
-  Server: string
-  AD: string
+  user: string
+  agent: number
+  device: string
+  server: string
+  ad: string
 }
 
 export interface UserInfoData {
@@ -49,12 +51,9 @@ export interface Contact {
   name: string
 }
 
-export interface ContactsResponse {
-  data: Contact[]
-}
-
-export interface NewslettersResponse {
-  data: NewsletterMetadata[]
+interface ContactsResponse {
+  data: Contact[] | null
+  pagination?: Pagination
 }
 
 export interface CheckResponse {
@@ -115,12 +114,14 @@ export function getPrivacy(): Promise<PrivacyResponse> {
   return results<PrivacyResponse>(http.get('/user/my/privacy'))
 }
 
-export function listNewsletters(): Promise<NewslettersResponse> {
-  return results<NewslettersResponse>(http.get('/user/my/newsletters'))
-}
-
-export function listContacts(): Promise<ContactsResponse> {
-  return results<ContactsResponse>(http.get('/user/my/contacts'))
+export async function listContacts(deviceId: string, offset: number) {
+  const page = await results<ContactsResponse>(
+    http.get('/user/my/contacts', {
+      params: { limit: 25, offset },
+      headers: { 'X-Device-Id': encodeURIComponent(deviceId) },
+    }),
+  )
+  return listPage(page.data, page.pagination)
 }
 
 export function checkUser(phone: string): Promise<CheckResponse> {

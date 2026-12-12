@@ -1,5 +1,6 @@
 import type { DeviceStatus, LoginQr, PairCode, RegistryDevice } from '@/api/types'
 import { http, results } from '@/lib/http'
+import { listPage, type ListPage } from '@/lib/list-page'
 
 export interface AddDevicePayload {
   device_id?: string
@@ -7,12 +8,20 @@ export interface AddDevicePayload {
   webhook_secret?: string
   webhook_events?: string
   webhook_insecure_skip_verify?: boolean
+  webhook_headers?: Record<string, string>
+  /** socks5, http or https URL; carries credentials, so never log or persist it. */
+  proxy_url?: string
 }
 
 const enc = encodeURIComponent
 
-export async function listDevices(): Promise<RegistryDevice[]> {
-  return (await results<RegistryDevice[]>(http.get('/devices'))) ?? []
+export async function listDevices(offset = 0): Promise<ListPage<RegistryDevice>> {
+  const response = await results<RegistryDevice[] | ListPage<RegistryDevice> | null>(
+    http.get('/devices', { params: { limit: 25, offset } }),
+  )
+  if (response === null || Array.isArray(response)) return listPage(response)
+  if (!response?.pagination) throw new Error('Invalid pagination in device registry response')
+  return listPage(response.data, response.pagination)
 }
 
 export async function addDevice(payload: AddDevicePayload): Promise<RegistryDevice> {
@@ -27,9 +36,14 @@ export async function loginDevice(deviceId: string): Promise<LoginQr> {
   return results(http.get(`/devices/${enc(deviceId)}/login`))
 }
 
-export async function loginDeviceWithCode(deviceId: string, phone: string): Promise<PairCode> {
+export async function loginDeviceWithCode(
+  deviceId: string,
+  phone: string,
+  useBody: boolean,
+): Promise<PairCode> {
+  const path = `/devices/${enc(deviceId)}/login/code`
   return results(
-    http.post(`/devices/${enc(deviceId)}/login/code`, undefined, { params: { phone } }),
+    useBody ? http.post(path, { phone }) : http.post(path, undefined, { params: { phone } }),
   )
 }
 
@@ -48,17 +62,24 @@ export async function deviceStatus(deviceId: string): Promise<DeviceStatus> {
 export interface DeviceWebhookConfig {
   device_id: string
   webhook_url: string
-  webhook_secret: string
+  /** New servers return only presence flags. Earlier servers return the values. */
+  webhook_secret_set?: boolean
+  webhook_headers_set?: boolean
+  webhook_secret?: string
   webhook_events: string
   webhook_insecure_skip_verify: boolean
+  /** Absent on servers before v10; null when none are set. */
+  webhook_headers?: Record<string, string> | null
 }
 
 export interface UpdateDeviceWebhookPayload {
-  /** Required by the API; an empty string disables the webhook. */
-  webhook_url: string
+  /** Required on older servers. An empty string disables the webhook. */
+  webhook_url?: string
   webhook_secret?: string
   webhook_events?: string
   webhook_insecure_skip_verify?: boolean
+  /** On write-only servers, omit to keep existing headers or send {} to remove all. */
+  webhook_headers?: Record<string, string>
 }
 
 export async function getDeviceWebhook(deviceId: string): Promise<DeviceWebhookConfig> {
@@ -70,4 +91,45 @@ export async function updateDeviceWebhook(
   payload: UpdateDeviceWebhookPayload,
 ): Promise<DeviceWebhookConfig> {
   return results(http.patch(`/devices/${enc(deviceId)}/webhook`, payload))
+}
+
+/** Proxy URLs come back masked; an empty proxy_url means the device uses the global proxy. */
+export interface DeviceProxySettings {
+  device_id: string
+  proxy_url: string
+  effective_proxy_url: string
+  reconnected: boolean
+}
+
+export interface DeviceProxyCheck {
+  proxy_url: string
+  reachable: boolean
+  status_code?: number
+  latency_ms: number
+  error?: string
+}
+
+export async function getDeviceProxy(deviceId: string): Promise<DeviceProxySettings> {
+  return results(http.get(`/devices/${enc(deviceId)}/proxy`))
+}
+
+/** An empty proxyUrl returns the device to the global WHATSAPP_PROXY. */
+export async function setDeviceProxy(
+  deviceId: string,
+  proxyUrl: string,
+): Promise<DeviceProxySettings> {
+  return results(http.put(`/devices/${enc(deviceId)}/proxy`, { proxy_url: proxyUrl }))
+}
+
+/** Without proxyUrl the server checks the device's current proxy. */
+export async function checkDeviceProxy(
+  deviceId: string,
+  proxyUrl?: string,
+): Promise<DeviceProxyCheck> {
+  return results(
+    http.post(
+      `/devices/${enc(deviceId)}/proxy/check`,
+      proxyUrl ? { proxy_url: proxyUrl } : undefined,
+    ),
+  )
 }

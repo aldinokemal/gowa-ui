@@ -27,6 +27,16 @@ The dashboard talks to gowa from the browser, so the server needs a few cross-or
 - **WebSocket auth** — `/ws?device_id=<id>&authorization=<base64(user:pass)>`. Browsers can't set headers on WebSocket connections, so the credential goes in the query string — use TLS.
 - **Server info** — `GET /app/info` (version, media size limits).
 
+## List compatibility
+
+On a v10 server, the device dashboard and device picker load the first 25 slots.
+Choose **Load more devices** to reach the next page. The dashboard keeps a saved
+device selection while it looks for that slot on later pages.
+
+On a v9 server, the device registry and joined groups arrive as complete lists.
+The dashboard recognizes those response shapes automatically. Group search uses
+the loaded list on v9 and searches across server pages on v10.
+
 ## Development
 
 ```bash
