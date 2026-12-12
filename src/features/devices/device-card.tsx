@@ -141,7 +141,13 @@ export function DeviceCard({
         </Button>
         <div className="flex items-center gap-1">
           {device.state !== 'logged_in' && (
-            <Button variant="outline" size="sm" onClick={() => pair(onLoginQr)}>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                pair(onLoginQr)
+              }}
+            >
               <QrCode className="size-4" />
               Pair
             </Button>
@@ -153,10 +159,18 @@ export function DeviceCard({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={() => pair(onLoginQr)}>
+              <DropdownMenuItem
+                onClick={() => {
+                  pair(onLoginQr)
+                }}
+              >
                 <QrCode className="size-4" /> Login with QR
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => pair(onLoginCode)}>
+              <DropdownMenuItem
+                onClick={() => {
+                  pair(onLoginCode)
+                }}
+              >
                 <KeyRound className="size-4" /> Login with code
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => reconnect.mutate()}>
@@ -169,7 +183,11 @@ export function DeviceCard({
                 <Webhook className="size-4" /> Webhook
               </DropdownMenuItem>
               {proxySupported && (
-                <DropdownMenuItem onClick={() => setProxyOpen(true)}>
+                <DropdownMenuItem
+                  onClick={() => {
+                    setProxyOpen(true)
+                  }}
+                >
                   <Network className="size-4" /> Proxy
                 </DropdownMenuItem>
               )}

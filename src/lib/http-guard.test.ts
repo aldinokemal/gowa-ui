@@ -5,7 +5,13 @@ import {
   type InternalAxiosRequestConfig,
 } from 'axios'
 import { afterEach, describe, expect, it } from 'vitest'
-import { listDevices } from '@/api/devices'
+import {
+  addDevice,
+  checkDeviceProxy,
+  listDevices,
+  setDeviceProxy,
+  updateDeviceWebhook,
+} from '@/api/devices'
 import { TransportGuardError } from '@/lib/api-error'
 import { http } from '@/lib/http'
 import { useConnection } from '@/stores/connection'
@@ -54,6 +60,37 @@ describe('credential transport on ordinary requests', () => {
     await expect(listDevices()).rejects.toBeInstanceOf(TransportGuardError)
     await expect(listDevices()).rejects.toMatchObject({ code: 'INSECURE_TRANSPORT' })
     expect(called).toBe(false)
+  })
+
+  it('protects device secrets without Basic Auth while allowing ordinary updates', async () => {
+    let calls = 0
+    http.defaults.adapter = async (config) => {
+      calls++
+      return jsonResponse(config, {})
+    }
+    useConnection.setState({
+      status: 'connected',
+      baseUrl: 'http://example.com',
+      connectionId: 'conn',
+      username: null,
+      password: null,
+      allowInsecureHttp: false,
+    })
+    const proxy = 'socks5://user:password@proxy.example:1080'
+    const blocked = { code: 'INSECURE_TRANSPORT' }
+    await expect(addDevice({ proxy_url: proxy })).rejects.toMatchObject(blocked)
+    await expect(setDeviceProxy('a', proxy)).rejects.toMatchObject(blocked)
+    await expect(checkDeviceProxy('a', proxy)).rejects.toMatchObject(blocked)
+    await expect(
+      updateDeviceWebhook('a', { webhook_headers: { Authorization: 'token' } }),
+    ).rejects.toMatchObject(blocked)
+    await expect(addDevice({ webhook_secret: 'secret' })).rejects.toMatchObject(blocked)
+    expect(calls).toBe(0)
+    await updateDeviceWebhook('a', { webhook_events: 'message', webhook_headers: {} })
+    await setDeviceProxy('a', 'http://proxy.example:8080')
+    useConnection.setState({ allowInsecureHttp: true })
+    await checkDeviceProxy('a', proxy)
+    expect(calls).toBe(3)
   })
 
   it('sends credentials to loopback HTTP and to remote HTTP when allowed', async () => {

@@ -150,6 +150,7 @@ function ProxyForm({
           autoComplete="off"
           placeholder="socks5://user:pass@host:1080"
           value={proxyUrl}
+          disabled={busy}
           onChange={(event) => {
             setProxyUrl(event.target.value)
             setCheck(null)
@@ -174,7 +175,9 @@ function ProxyForm({
           type="button"
           variant="outline"
           disabled={busy}
-          onClick={() => test.mutate(proxyUrl.trim())}
+          onClick={() => {
+            test.mutate(proxyUrl.trim())
+          }}
         >
           {test.isPending && <Loader2 className="size-4 animate-spin" />}
           Test
@@ -183,7 +186,9 @@ function ProxyForm({
           type="button"
           variant="outline"
           disabled={busy || !current.proxy_url}
-          onClick={() => save.mutate('')}
+          onClick={() => {
+            save.mutate('')
+          }}
         >
           Use global proxy
         </Button>

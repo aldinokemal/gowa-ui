@@ -33,19 +33,6 @@ export function DeviceWebhookDialog({
   onOpenChange: (open: boolean) => void
 }) {
   const connectionId = useConnection((state) => state.connectionId)
-  const config = usePrivateQuery({
-    queryKey: ['device-webhook', device.id],
-    queryFn: () => getDeviceWebhook(device.id),
-    enabled: open,
-  })
-  const loaded =
-    open &&
-    connectionId !== null &&
-    config.isSuccess &&
-    !config.isFetching &&
-    !config.isPlaceholderData &&
-    config.data !== undefined
-
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-md">
@@ -56,26 +43,45 @@ export function DeviceWebhookDialog({
             disable the webhook.
           </DialogDescription>
         </DialogHeader>
-        {loaded ? (
-          <WebhookForm
+        {open && connectionId !== null && (
+          <WebhookEditor
             key={`${connectionId}:${device.id}`}
             device={device}
             connectionId={connectionId}
-            initial={config.data}
             onOpenChange={onOpenChange}
           />
-        ) : config.isError ? (
-          <p className="text-destructive text-sm">
-            Couldn't load this device's webhook from the current server. Save stays disabled until
-            that configuration loads.
-          </p>
-        ) : (
-          <div className="flex items-center justify-center py-8">
-            <Loader2 className="text-muted-foreground size-5 animate-spin" />
-          </div>
         )}
       </DialogContent>
     </Dialog>
+  )
+}
+
+type EditorProps = {
+  device: RegistryDevice
+  connectionId: string
+  onOpenChange: (open: boolean) => void
+}
+
+function WebhookEditor(props: EditorProps) {
+  const config = usePrivateQuery({
+    queryKey: ['device-webhook', props.device.id],
+    queryFn: () => getDeviceWebhook(props.device.id),
+  })
+  // Capture the opening read once. Reconnects must not replace the draft or its comparison baseline.
+  const [initial, setInitial] = useState<DeviceWebhookConfig>()
+  if (initial) return <WebhookForm {...props} initial={initial} />
+  if (config.isFetchedAfterMount && config.isSuccess) setInitial(config.data)
+  if (config.isError)
+    return (
+      <p role="alert" className="text-destructive text-sm">
+        Couldn't load this device's webhook from the current server. Save stays disabled until that
+        configuration loads.
+      </p>
+    )
+  return (
+    <div className="flex items-center justify-center py-8">
+      <Loader2 className="text-muted-foreground size-5 animate-spin" />
+    </div>
   )
 }
 
@@ -84,12 +90,7 @@ function WebhookForm({
   connectionId,
   initial,
   onOpenChange,
-}: {
-  device: RegistryDevice
-  connectionId: string
-  initial: DeviceWebhookConfig
-  onOpenChange: (open: boolean) => void
-}) {
+}: EditorProps & { initial: DeviceWebhookConfig }) {
   const queryClient = useQueryClient()
   const [url, setUrl] = useState(initial.webhook_url)
   const [secret, setSecret] = useState(initial.webhook_secret ?? '')
@@ -101,8 +102,9 @@ function WebhookForm({
   // v9 stores the URL field verbatim and ignores headers, so offer both only on v10.
   const v10Webhooks = useAppInfo().data?.webhook_headers ?? false
   const urlChanged = url.trim() !== initial.webhook_url.trim()
-  const setHeader = (index: number, field: 'name' | 'value', value: string) =>
+  const setHeader = (index: number, field: 'name' | 'value', value: string) => {
     setHeaders((rows) => rows.map((row, i) => (i === index ? { ...row, [field]: value } : row)))
+  }
 
   const patch = webhookPatch(initial, {
     webhook_url: urlChanged ? url.trim() : initial.webhook_url,
@@ -147,12 +149,16 @@ function WebhookForm({
             Separate several URLs with commas to deliver each event to all of them.
           </p>
         )}
-        {urlChanged && (initial.webhook_secret_set || initial.webhook_headers_set) && (
-          <p role="alert" className="text-destructive text-xs">
-            Changing the URL clears the stored secret and headers. Enter any credentials needed for
-            the new destination.
-          </p>
-        )}
+        {urlChanged &&
+          (initial.webhook_secret_set ||
+            initial.webhook_headers_set ||
+            initial.webhook_secret ||
+            Object.keys(initial.webhook_headers ?? {}).length > 0) && (
+            <p role="alert" className="text-destructive text-xs">
+              Changing the URL clears the stored secret and headers. Enter any credentials needed
+              for the new destination.
+            </p>
+          )}
       </div>
       <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between gap-2">
@@ -162,7 +168,9 @@ function WebhookForm({
               type="button"
               size="sm"
               variant="outline"
-              onClick={() => setRemoveSecret(!removeSecret)}
+              onClick={() => {
+                setRemoveSecret(!removeSecret)
+              }}
             >
               {removeSecret ? 'Undo removal' : 'Remove secret'}
             </Button>
@@ -202,7 +210,9 @@ function WebhookForm({
                 type="button"
                 size="sm"
                 variant="outline"
-                onClick={() => setRemoveHeaders(!removeHeaders)}
+                onClick={() => {
+                  setRemoveHeaders(!removeHeaders)
+                }}
               >
                 {removeHeaders ? 'Undo removal' : 'Remove all'}
               </Button>
@@ -212,7 +222,9 @@ function WebhookForm({
               variant="ghost"
               size="sm"
               disabled={removeHeaders}
-              onClick={() => setHeaders((rows) => [...rows, { name: '', value: '' }])}
+              onClick={() => {
+                setHeaders((rows) => [...rows, { name: '', value: '' }])
+              }}
             >
               <Plus className="size-4" />
               Add header
@@ -234,7 +246,9 @@ function WebhookForm({
                 disabled={removeHeaders}
                 placeholder="Authorization"
                 value={header.name}
-                onChange={(event) => setHeader(index, 'name', event.target.value)}
+                onChange={(event) => {
+                  setHeader(index, 'name', event.target.value)
+                }}
               />
               <Input
                 aria-label={`Header ${index + 1} value`}
@@ -243,14 +257,18 @@ function WebhookForm({
                 disabled={removeHeaders}
                 placeholder="value"
                 value={header.value}
-                onChange={(event) => setHeader(index, 'value', event.target.value)}
+                onChange={(event) => {
+                  setHeader(index, 'value', event.target.value)
+                }}
               />
               <Button
                 type="button"
                 variant="ghost"
                 size="icon"
                 aria-label={`Remove header ${index + 1}`}
-                onClick={() => setHeaders((rows) => rows.filter((_, i) => i !== index))}
+                onClick={() => {
+                  setHeaders((rows) => rows.filter((_, i) => i !== index))
+                }}
               >
                 <X className="size-4" />
               </Button>

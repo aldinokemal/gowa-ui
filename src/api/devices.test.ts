@@ -149,6 +149,43 @@ describe('device webhook headers', () => {
     })
   })
 
+  it('does not pin a URL for unchanged returned credentials', () => {
+    const headers = { Authorization: 'old', Tenant: '7' }
+    const config = { ...initial, webhook_headers: headers, webhook_secret: 'old' }
+    const form = {
+      ...draft,
+      webhook_headers: { Tenant: '7', Authorization: 'old' },
+      webhook_secret: 'old',
+    }
+    expect(webhookPatch(config, { ...form, webhook_events: 'call' })).toEqual({
+      webhook_events: 'call',
+    })
+    expect(webhookPatch(config, { ...form, webhook_url: 'https://new.example' })).toEqual({
+      webhook_url: 'https://new.example',
+    })
+    expect(
+      webhookPatch(config, {
+        ...form,
+        webhook_url: 'https://new.example',
+        webhook_headers: { ...headers, Tenant: '8' },
+      }),
+    ).toEqual({ webhook_url: 'https://new.example', webhook_headers: { Tenant: '8' } })
+  })
+
+  it('clears legacy credentials on a destination change and accepts replacements', () => {
+    const legacy = {
+      ...draft,
+      device_id: 'a',
+      webhook_secret: 'old',
+      webhook_headers: { Authorization: 'old' },
+    }
+    const changed = { ...legacy, webhook_url: 'https://new.example' }
+    expect(webhookPatch(legacy, changed)).toMatchObject({ webhook_secret: '', webhook_headers: {} })
+    expect(webhookPatch(legacy, { ...changed, webhook_secret: 'new' })).toMatchObject({
+      webhook_secret: 'new',
+    })
+  })
+
   it('round-trips headers from GET back into the PATCH body', async () => {
     vi.spyOn(http, 'get').mockResolvedValue({
       data: {

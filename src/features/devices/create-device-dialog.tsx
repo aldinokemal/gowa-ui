@@ -108,7 +108,9 @@ export function CreateDeviceDialog() {
                 autoComplete="off"
                 placeholder="socks5://user:pass@host:1080"
                 value={proxyUrl}
-                onChange={(event) => setProxyUrl(event.target.value)}
+                onChange={(event) => {
+                  setProxyUrl(event.target.value)
+                }}
               />
             </div>
           )}
