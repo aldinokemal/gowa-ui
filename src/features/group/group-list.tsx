@@ -137,7 +137,8 @@ export function GroupDirectory({ onSelect }: { onSelect: (group: MyGroup) => voi
                   <p className="truncate font-medium">{group.name || shortId(group.jid)}</p>
                   <IdText value={shortId(group.jid)} />
                   <p className="text-muted-foreground text-xs">
-                    {group.participant_count} participants · {formatDate(group.created_at)}
+                    {group.participant_count} participant{group.participant_count === 1 ? '' : 's'} ·{' '}
+                    {formatDate(group.created_at)}
                   </p>
                 </div>
                 <Button
