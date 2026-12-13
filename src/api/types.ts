@@ -31,6 +31,8 @@ export interface AppInfo {
   version: string
   os: string
   base_path: string
+  /** Older servers serve stored files publicly. */
+  statics_require_auth?: boolean
   max_file_size: number
   max_video_size: number
   max_image_size: number

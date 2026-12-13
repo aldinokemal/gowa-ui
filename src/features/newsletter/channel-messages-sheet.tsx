@@ -27,12 +27,11 @@ import {
 } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useActionMutation } from '@/hooks/use-action-mutation'
-import { useAppInfo } from '@/hooks/use-app-info'
+import { useStoredFile } from '@/hooks/use-stored-file'
 import { useSelectedDevice } from '@/hooks/use-device-guard'
 import { toApiError } from '@/lib/api-error'
 import { formatBytes, formatDate } from '@/lib/format'
 import { trackedQueryFn } from '@/lib/private-query'
-import { rerootServerUrl } from '@/lib/url'
 import { useConnection } from '@/stores/connection'
 import { channelName } from '@/features/newsletter/channel'
 import { ListMore } from '@/components/shared/list-more'
@@ -218,9 +217,7 @@ function MessageRow({
 function NewsletterMedia({ newsletterId, serverId }: { newsletterId: string; serverId: number }) {
   const [open, setOpen] = useState(false)
   const device = useSelectedDevice()
-  const baseUrl = useConnection((state) => state.baseUrl)
   const connectionId = useConnection((state) => state.connectionId)
-  const { data: info } = useAppInfo()
 
   const query = useQuery({
     queryKey: ['newsletter-media', device, newsletterId, serverId, connectionId],
@@ -229,6 +226,9 @@ function NewsletterMedia({ newsletterId, serverId }: { newsletterId: string; ser
     staleTime: Infinity,
     retry: false,
   })
+  const { src, error } = useStoredFile(
+    open ? query.data?.file_url || query.data?.file_path : undefined,
+  )
 
   if (!open) {
     return (
@@ -239,13 +239,14 @@ function NewsletterMedia({ newsletterId, serverId }: { newsletterId: string; ser
     )
   }
 
-  if (query.isLoading) return <Loader2 className="text-muted-foreground size-4 animate-spin" />
+  if (query.isLoading || (query.data && !src && !error))
+    return <Loader2 className="text-muted-foreground size-4 animate-spin" />
 
-  if (query.isError || !query.data) {
+  if (query.isError || !query.data || error) {
     return (
       <div className="flex items-center gap-2">
         <p className="text-destructive text-xs">
-          {query.error ? toApiError(query.error).message : 'Download failed'}
+          {error || (query.error ? toApiError(query.error).message : 'Download failed')}
         </p>
         <Button
           variant="outline"
@@ -259,7 +260,6 @@ function NewsletterMedia({ newsletterId, serverId }: { newsletterId: string; ser
     )
   }
 
-  const src = rerootServerUrl(baseUrl ?? '', query.data.file_path, info?.base_path ?? '')
   const type = query.data.media_type
 
   return type === 'image' || type === 'sticker' ? (
@@ -269,7 +269,13 @@ function NewsletterMedia({ newsletterId, serverId }: { newsletterId: string; ser
   ) : type === 'audio' ? (
     <audio src={src} controls />
   ) : (
-    <a href={src} target="_blank" rel="noreferrer" className="text-primary text-sm underline">
+    <a
+      href={src}
+      download={src?.startsWith('blob:') ? query.data.filename || true : undefined}
+      target="_blank"
+      rel="noreferrer"
+      className="text-primary text-sm underline"
+    >
       {query.data.filename || 'Download file'} · {formatBytes(query.data.file_size)}
     </a>
   )

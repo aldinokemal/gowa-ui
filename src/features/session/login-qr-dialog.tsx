@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { loginDevice } from '@/api/devices'
@@ -10,10 +10,8 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { usePairingStatus } from '@/features/session/use-pairing-status'
-import { useAppInfo } from '@/hooks/use-app-info'
+import { useStoredFile } from '@/hooks/use-stored-file'
 import { toApiError } from '@/lib/api-error'
-import { rerootServerUrl } from '@/lib/url'
-import { useConnection } from '@/stores/connection'
 import type { LoginQr, RegistryDevice } from '@/api/types'
 
 export function LoginQrDialog({
@@ -23,8 +21,6 @@ export function LoginQrDialog({
   device: RegistryDevice
   onOpenChange: (open: boolean) => void
 }) {
-  const baseUrl = useConnection((state) => state.baseUrl)
-  const { data: info } = useAppInfo()
   const [qr, setQr] = useState<LoginQr | null>(null)
   const [secondsLeft, setSecondsLeft] = useState(0)
   const [error, setError] = useState<string | null>(null)
@@ -71,10 +67,7 @@ export function LoginQrDialog({
     }
   }, [deviceId, qr, secondsLeft, requestQr])
 
-  const qrSrc = useMemo(() => {
-    if (!qr || !baseUrl) return null
-    return rerootServerUrl(baseUrl, qr.qr_link, info?.base_path ?? '')
-  }, [qr, baseUrl, info?.base_path])
+  const { src: qrSrc, error: fileError } = useStoredFile(qr?.qr_link)
 
   return (
     <Dialog open onOpenChange={onOpenChange}>
@@ -88,10 +81,10 @@ export function LoginQrDialog({
           </DialogDescription>
         </DialogHeader>
         <div className="flex flex-col items-center gap-3">
-          {error ? (
+          {error || fileError ? (
             <>
               <p role="alert" className="text-destructive text-center text-sm">
-                {error}
+                {error || fileError}
               </p>
               <Button type="button" variant="outline" onClick={() => void requestQr(deviceId)}>
                 Retry

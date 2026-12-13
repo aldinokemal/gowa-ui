@@ -32,6 +32,9 @@ falls back to the v9 `/app/passkey/confirm` route only on a 404.
 Select the pairing slot before login so the WebSocket receives its passkey
 events. When `/app/info` advertises `login_code_body`, send the phone number
 in JSON. Older servers require the query parameter.
+Use `useStoredFile` for QR codes and stored media. When `/app/info` reports
+`statics_require_auth`, load them through the authenticated client on the
+configured server. Keep direct links for public files and older servers.
 
 Device webhook responses with `webhook_secret_set` and `webhook_headers_set`
 keep credentials write-only. Omit unchanged fields in PATCH. A destination change

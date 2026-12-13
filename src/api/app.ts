@@ -1,9 +1,18 @@
 import type { AppInfo } from '@/api/types'
 import { toApiError } from '@/lib/api-error'
 import { http, results } from '@/lib/http'
+import { rerootServerUrl } from '@/lib/url'
 
 export async function appInfo(): Promise<AppInfo> {
   return results(http.get('/app/info'))
+}
+
+export async function fetchStoredFile(file: string, basePath: string, signal: AbortSignal) {
+  // Only pass a relative path to the authenticated client, even for absolute qr_link values.
+  const path = rerootServerUrl('', file, basePath)
+  if (!path.startsWith('/statics/')) throw new Error('Invalid stored file path')
+  const response = await http.get<Blob>(path, { responseType: 'blob', signal })
+  return response.data
 }
 
 export interface AppMetrics {

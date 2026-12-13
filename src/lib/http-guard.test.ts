@@ -5,6 +5,7 @@ import {
   type InternalAxiosRequestConfig,
 } from 'axios'
 import { afterEach, describe, expect, it } from 'vitest'
+import { fetchStoredFile } from '@/api/app'
 import {
   addDevice,
   checkDeviceProxy,
@@ -60,6 +61,31 @@ describe('credential transport on ordinary requests', () => {
     await expect(listDevices()).rejects.toBeInstanceOf(TransportGuardError)
     await expect(listDevices()).rejects.toMatchObject({ code: 'INSECURE_TRANSPORT' })
     expect(called).toBe(false)
+  })
+
+  it('fetches protected QR codes and media only through the configured GOWA server', async () => {
+    useConnection.setState({
+      baseUrl: 'https://api.example.com/proxy',
+      username: 'user',
+      password: 'fixture',
+      connectionId: 'conn',
+    })
+    const requests: string[] = []
+    const file = new Blob(['fixture'])
+    http.defaults.adapter = async (config) => {
+      requests.push(http.getUri(config))
+      expect(config.headers.Authorization).toBe('Basic ' + btoa('user:fixture'))
+      expect(config.responseType).toBe('blob')
+      return { ...jsonResponse(config, null), data: file }
+    }
+    const { signal } = new AbortController()
+    expect(await fetchStoredFile('http://pod/wa/statics/qrcode/qr.png', '/wa', signal)).toBe(file)
+    expect(await fetchStoredFile('statics/media/a%23b.jpg', '/wa', signal)).toBe(file)
+    await expect(fetchStoredFile('https://other.example/devices', '/wa', signal)).rejects.toThrow()
+    expect(requests).toEqual([
+      'https://api.example.com/proxy/statics/qrcode/qr.png',
+      'https://api.example.com/proxy/statics/media/a%23b.jpg',
+    ])
   })
 
   it('protects device secrets without Basic Auth while allowing ordinary updates', async () => {
