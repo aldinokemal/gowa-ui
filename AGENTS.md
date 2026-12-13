@@ -17,6 +17,22 @@ cache scoping or build and verification commands change.
 - Match the existing React, Tailwind, and component conventions. Keep generated
   `dist/` output out of source edits unless the release process explicitly needs it.
 
+## Blast
+
+Show the Blast menu and enable `/blast` only when `/app/info` reports
+`blast_sends: true`. Pin every request to the original connection and device.
+Remount the wizard on either change. Keep the CSV, media, preview and retry key
+in component memory. Use only `recipients_csv` for the initial header check.
+A full multipart preview must match the current draft before starting. Reuse
+the same `Idempotency-Key` on retries until the draft changes. A scheduled
+start in the past is allowed only for an unchanged submission retry.
+
+Blast and recipient pages use explicit 25-row offsets with `listPage` validation.
+Refresh active rows every two seconds, including paused or cancelled blasts
+with a send still in progress. Continue polling empty overview filters and
+paused details for new work. Read the summary before its recipient page
+so the last refresh includes the final outcome. Use synthetic recipients in tests.
+
 ## Browser calls
 
 Gate the phone controls and status queries on `/app/info` reporting `voice_calls`.

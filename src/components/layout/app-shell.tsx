@@ -11,6 +11,7 @@ import {
   Users,
   Wrench,
   CalendarClock,
+  Megaphone,
 } from 'lucide-react'
 import { Navigate, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { DeviceSwitcher } from '@/components/layout/device-switcher'
@@ -35,6 +36,7 @@ const navGroups = [
     items: [
       { to: '/messaging', label: 'Messaging', icon: Send },
       { to: '/scheduled', label: 'Scheduled', icon: CalendarClock },
+      { to: '/blast', label: 'Blast', icon: Megaphone },
       { to: '/chats', label: 'Chats', icon: MessagesSquare },
     ],
   },
@@ -65,6 +67,7 @@ function NavContent({ onNavigate }: { onNavigate?: () => void }) {
           </p>
           {group.items
             .filter(({ to }) => to !== '/scheduled' || info?.scheduled_sends)
+            .filter(({ to }) => to !== '/blast' || info?.blast_sends === true)
             .map(({ to, label, icon: Icon }) => (
               <NavLink
                 key={to}

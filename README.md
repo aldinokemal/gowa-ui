@@ -20,12 +20,42 @@ Pick one:
 
 The dashboard talks to gowa from the browser, so the server needs a few cross-origin features:
 
-- **CORS** — allow the `Authorization` and `X-Device-Id` headers.
+- **CORS** — allow `Authorization`, `X-Device-Id` and, for Blast, `Idempotency-Key`.
 - **Trusted origin** — when the dashboard is hosted on a different origin than gowa, list that origin in `APP_TRUSTED_ORIGINS` (or a specific `APP_CORS_ALLOWED_ORIGINS` entry; a `*` wildcard doesn't count). Without it, gowa rejects every change and the `/ws` connection with `CROSS_SITE_REQUEST_BLOCKED`.
 - **REST auth** — `Authorization: Basic <base64(user:pass)>` header.
 - **Device selection** — `X-Device-Id` header (URL-encoded) or `?device_id=` query.
 - **WebSocket auth** — `/ws?device_id=<id>&authorization=<base64(user:pass)>`. Browsers can't set headers on WebSocket connections, so the credential goes in the query string — use TLS.
 - **Server info** — `GET /app/info` (version, media size limits).
+
+## Blast
+
+When the server reports `blast_sends: true` in `/app/info`, select a device
+and open **Messaging → Blast → Create Blast**.
+
+1. Download the CSV template and add one consenting recipient per row. Use
+   comma-separated UTF-8. Each CSV can contain up to 100,000 data rows and
+   256 columns, with a maximum of 256 KiB per record and 10 MiB per file.
+   The required `phone` column accepts
+   international numbers such as `+12025550101`. Groups and duplicate numbers
+   are invalid. Correct any row errors and upload the file again.
+2. Name the blast and choose text, image, video or file. Select a CSV header
+   to insert a variable such as `{{name}}` at the cursor. Media uses one
+   shared upload with an optional caption. The template and each rendered
+   message are limited to 64 KiB each, with a 32 MiB total for all rendered
+   messages. Choose **Now** or **Schedule once**
+   and a timezone. The interval is 2–60 seconds after each attempt, including
+   failures. The default is two seconds.
+3. Review up to three personalized messages and the minimum duration.
+   Select a recipient to see the full message and any shared media.
+   Confirm recipient consent and choose **Start Blast**. If the request
+   times out, retry from that same preview to reuse the request key, even
+   after a scheduled start has passed. Edits create a new request.
+   Switching devices or servers discards the draft.
+
+Open **Details** to filter recipient outcomes. Sent means the WhatsApp server
+acknowledged the message. Delivery and reading are unconfirmed. Unknown outcomes
+are never retried automatically. Pausing holds up later blasts on the same device.
+Cancelling stops pending sends. A message already in progress can still finish.
 
 ## Browser voice calls (beta)
 

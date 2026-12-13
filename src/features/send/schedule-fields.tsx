@@ -69,7 +69,7 @@ function timezoneOptions(current: string) {
   return zones.includes(current) ? zones : [current, ...zones]
 }
 
-function DateTimeField({
+export function DateTimeField({
   id,
   label,
   value,
@@ -168,7 +168,13 @@ function DateTimeField({
   )
 }
 
-function TimezoneField({ value, onChange }: { value: string; onChange: (zone: string) => void }) {
+export function TimezoneField({
+  value,
+  onChange,
+}: {
+  value: string
+  onChange: (zone: string) => void
+}) {
   const [open, setOpen] = useState(false)
   const zones = useMemo(() => timezoneOptions(value), [value])
 

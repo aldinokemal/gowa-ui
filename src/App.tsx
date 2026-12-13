@@ -15,6 +15,7 @@ import GroupsPage from '@/pages/groups'
 import MessagingPage from '@/pages/messaging'
 import MiscPage from '@/pages/misc'
 import SettingsPage from '@/pages/settings'
+import BlastPage from '@/pages/blast'
 import ScheduledPage from '@/pages/scheduled'
 
 function useBootstrap() {
@@ -77,6 +78,7 @@ function App() {
         <Route path="/" element={<DashboardPage />} />
         <Route path="/messaging" element={<MessagingPage />} />
         <Route path="/scheduled" element={<ScheduledPage />} />
+        <Route path="/blast" element={<BlastPage />} />
         <Route path="/send" element={<Navigate to="/messaging" replace />} />
         <Route path="/messages" element={<Navigate to="/messaging" replace />} />
         <Route path="/groups" element={<GroupsPage />} />
