@@ -1,3 +1,4 @@
+import { CallButton } from '@/features/call/voice-phone'
 import { useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { History, Loader2, Send } from 'lucide-react'
@@ -190,7 +191,10 @@ export function MessageView({ chat, deviceId }: { chat: ChatInfo; deviceId: stri
           <h2 className="truncate font-medium">{chatDisplayName(resolvedChat)}</h2>
           <p className="text-muted-foreground truncate font-mono text-xs">{resolvedChat.jid}</p>
         </div>
-        <ChatControls chat={resolvedChat} />
+        <div className="flex items-center gap-1">
+          <CallButton target={resolvedChat.jid} />
+          <ChatControls chat={resolvedChat} />
+        </div>
       </div>
 
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">

@@ -60,7 +60,7 @@ export function DeviceSwitcher() {
           variant="outline"
           size="sm"
           aria-label={selectedId ? `Select device (current: ${label})` : 'Select device'}
-          className="w-36 justify-start sm:w-44 md:w-56"
+          className="w-36 justify-start max-[365px]:w-28 sm:w-44 md:w-56"
         >
           <Smartphone className="text-muted-foreground size-4 shrink-0" />
           <span className="truncate">{label}</span>

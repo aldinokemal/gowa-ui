@@ -17,6 +17,25 @@ cache scoping or build and verification commands change.
 - Match the existing React, Tailwind, and component conventions. Keep generated
   `dist/` output out of source edits unless the release process explicitly needs it.
 
+## Browser calls
+
+Gate the phone controls and status queries on `/app/info` reporting `voice_calls`.
+Show optional `voip.state` and `voip.version` in Channels & Calls. Refresh transient
+installation state from the shell. Older servers can omit `voip`. Never require the
+plugin for native rejection or unrelated pages. Keep the audio session in the application shell so page navigation preserves
+calls and device or server changes release the microphone. A `CALL_INCOMING`
+notification refreshes the selected device's status. Only a user gesture can
+start microphone capture. Keep the one-use `audio_token` from start or answer
+out of URLs, logs, storage and query caches. Send it as the first text frame
+on `/call/audio` before streaming binary 16 kHz mono PCM. The worklet is
+bundled as text in the HTML file. Test calls with synthetic audio unless
+the user has authorized the specific peer.
+
+Only request `media_control` when `/app/info` advertises `call_media`.
+Keep `media_token` in memory for the originating device, connection and call.
+Exclude both call tokens from cached status. Use `X-Call-Token` for media
+controls and WAV downloads, and confirm everyone's consent before recording.
+
 ## Lists across server versions
 
 Use [list-page.ts](src/lib/list-page.ts) and [use-list-pages.ts](src/hooks/use-list-pages.ts)

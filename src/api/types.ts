@@ -45,6 +45,23 @@ export interface AppInfo {
   webhook_headers?: boolean
   /** Pairing accepts the phone number in JSON, keeping it out of URLs. */
   login_code_body?: boolean
+  voip?: {
+    enabled: boolean
+    available: boolean
+    state:
+      | 'disabled'
+      | 'checking'
+      | 'downloading'
+      | 'available'
+      | 'unavailable'
+      | 'incompatible'
+      | 'failed'
+    version?: string
+  }
+  /** Manual 1:1 calling with browser audio. */
+  voice_calls?: boolean
+  /** Optional playback and recording controls on a voice call. */
+  call_media?: boolean
 }
 
 export interface LoginQr {

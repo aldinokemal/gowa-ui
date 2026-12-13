@@ -1,3 +1,5 @@
+import { CallButton } from '@/features/call/voice-phone'
+import { useAppInfo } from '@/hooks/use-app-info'
 import { useConnection } from '@/stores/connection'
 import { Compass, Newspaper, PhoneOff } from 'lucide-react'
 import { ActionCard } from '@/components/shared/action-card'
@@ -9,6 +11,41 @@ import { ChannelLookupForm } from '@/features/newsletter/channel-lookup-form'
 import { LiveUpdatesList } from '@/features/newsletter/live-updates'
 import { NewsletterList } from '@/features/newsletter/newsletter-list'
 import { DeviceGuard, useSelectedDevice } from '@/hooks/use-device-guard'
+
+const voiceStatus = {
+  disabled: 'Voice calls are disabled on this server.',
+  checking: 'Checking the voice plugin…',
+  downloading: 'Downloading the voice plugin…',
+  available: 'Voice calls available',
+  unavailable: 'Voice plugin unavailable. Check the server installation.',
+  incompatible: 'This voice plugin is incompatible with the server.',
+  failed: 'Voice plugin failed. Check its signature and the server logs.',
+}
+
+function VoiceControls() {
+  const { data, refetch } = useAppInfo()
+  const plugin = data?.voip
+  if (!plugin) return <CallButton label="New voice call" />
+  return (
+    <div className="flex w-full flex-wrap items-center gap-3">
+      <CallButton label="New voice call" />
+      <span className="text-muted-foreground text-sm" role="status">
+        {voiceStatus[plugin.state] ?? voiceStatus.unavailable}
+        {plugin.available && plugin.version && ` · v${plugin.version}`}
+      </span>
+      {plugin.enabled &&
+        !plugin.available &&
+        !['checking', 'downloading'].includes(plugin.state) && (
+          <button
+            className="text-primary cursor-pointer text-sm underline"
+            onClick={() => void refetch()}
+          >
+            Refresh status
+          </button>
+        )}
+    </div>
+  )
+}
 
 export default function MiscPage() {
   const device = useSelectedDevice()
@@ -64,7 +101,8 @@ export default function MiscPage() {
               <ChannelLookupForm />
             </ActionCard>
           </TabsContent>
-          <TabsContent value="calls" className="max-w-xl">
+          <TabsContent value="calls" className="flex max-w-xl flex-col items-start gap-4">
+            <VoiceControls />
             <ActionCard
               title="Reject call"
               description="Reject an incoming call using the caller JID and call ID from the webhook."

@@ -80,8 +80,12 @@ export function rerootServerUrl(baseUrl: string, serverUrl: string, serverBasePa
   return joinUrl(baseUrl, path)
 }
 
-export function toWebSocketUrl(baseUrl: string, params: Record<string, string>): string {
-  const httpUrl = new URL(joinUrl(baseUrl, 'ws'))
+export function toWebSocketUrl(
+  baseUrl: string,
+  params: Record<string, string>,
+  path = 'ws',
+): string {
+  const httpUrl = new URL(joinUrl(baseUrl, path))
   httpUrl.protocol = httpUrl.protocol === 'https:' ? 'wss:' : 'ws:'
   for (const [key, value] of Object.entries(params)) {
     if (value) httpUrl.searchParams.set(key, value)

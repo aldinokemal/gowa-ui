@@ -12,7 +12,7 @@ Built with React 19, TypeScript, Vite, Tailwind CSS 4, and shadcn/ui.
 
 Pick one:
 
-1. **Served by gowa** — gowa downloads the latest `gowa-ui.html` release and serves it at `/`. (Planned; lands with the parity cutover.)
+1. **Served by gowa** — gowa downloads the latest `gowa-ui.html` release and serves it at `/`.
 2. **Host it yourself** — put the built file on any static host (GitHub Pages works). On first load, enter your server URL and basic-auth credentials; they're saved in `localStorage`.
 3. **Open the file directly** — download `gowa-ui.html` from a release and open it in a browser. Read-only: gowa never trusts the `null` origin a `file://` page sends, so sending, settings changes and the live WebSocket are refused. Host it for anything else.
 
@@ -26,6 +26,40 @@ The dashboard talks to gowa from the browser, so the server needs a few cross-or
 - **Device selection** — `X-Device-Id` header (URL-encoded) or `?device_id=` query.
 - **WebSocket auth** — `/ws?device_id=<id>&authorization=<base64(user:pass)>`. Browsers can't set headers on WebSocket connections, so the credential goes in the query string — use TLS.
 - **Server info** — `GET /app/info` (version, media size limits).
+
+## Browser voice calls (beta)
+
+gowa-ui 1.16.0 supports one-to-one voice calls with GOWA 10.2.0 or later.
+Use HTTPS or localhost for both the dashboard and GOWA. Set
+`WHATSAPP_VOIP_ENABLED=true` on the server and restart. Official GOWA Docker
+images include the signed plugin. Open **Channels & Calls → Calls** to check
+the plugin status and version. Native call rejection remains available when
+voice is disabled. Older servers can still report `voice_calls` and `call_media`
+without the optional `voip` object. The phone button appears when `/app/info` reports `voice_calls: true`.
+
+Select a logged-in device and open the dialer in the header, a direct chat,
+or **Channels & Calls → Calls**. Enter the international phone number, choose
+**Call** and allow microphone access. The call bar also lets you answer or
+decline a ringing call, mute your microphone and hang up. You can move
+between pages while talking. Switching devices, refreshing the page or
+closing the tab ends your browser call.
+
+The proxy must pass upgrades for both `/ws` and `/call/audio`. Set a trusted
+browser origin if you host the UI separately. Use a direct connection for the
+WhatsApp device because the voice relay uses UDP.
+
+### Playback and recording
+
+With `call_media` enabled, choose **Play audio** to send a WAV or MP3 in
+place of the microphone. **Stop playback** restores the microphone's previous
+mute setting. The server requires FFmpeg. Use clips up to 8 MiB and 2 minutes.
+
+Choose **Record** only with everyone's consent. Stop it manually or end the
+call. **Download WAV** saves both sides as stereo audio. The server holds one
+completed recording in memory per device for up to 10 minutes. Download it
+before a new call, disconnect, refresh or device change. Use **Delete recording**
+to remove the server copy sooner. Recording is off by default and limited to
+5 minutes.
 
 ## List compatibility
 

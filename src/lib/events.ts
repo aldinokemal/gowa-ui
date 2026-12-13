@@ -1,5 +1,6 @@
 export type WsEventCode =
   | 'LOGIN_SUCCESS'
+  | 'CALL_INCOMING'
   | 'LIST_DEVICES'
   | 'DEVICE_REMOVED'
   | 'DEVICE_LOGGED_OUT'

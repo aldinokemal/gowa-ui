@@ -1,3 +1,4 @@
+import { CallButton, VoicePhone } from '@/features/call/voice-phone'
 import { useState } from 'react'
 import {
   LayoutDashboard,
@@ -133,7 +134,7 @@ export function AppShell() {
       </Sheet>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-14 items-center justify-between gap-2 border-b px-4">
+        <header className="flex h-14 items-center justify-between gap-2 border-b px-2 sm:px-4">
           <div className="flex items-center gap-2 md:hidden">
             <Button
               variant="ghost"
@@ -143,14 +144,16 @@ export function AppShell() {
             >
               <Menu className="size-5" />
             </Button>
-            <Logo />
+            <Logo className="max-[425px]:[&>span]:hidden" />
           </div>
           <div className="ml-auto flex items-center gap-2">
+            <CallButton />
             <DeviceSwitcher />
             <WsBadge />
             <ThemeToggle />
           </div>
         </header>
+        <VoicePhone />
         <main className="flex-1 p-4 md:p-6">
           <div key={location.pathname} className="stagger mx-auto flex max-w-5xl flex-col gap-5">
             <Outlet />
