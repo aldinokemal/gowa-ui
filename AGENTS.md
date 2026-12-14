@@ -41,10 +41,13 @@ with a send still in progress. Continue polling empty overview filters and
 paused details for new work. Read the summary before its recipient page
 so the last refresh includes the final outcome. Keep the summary and controls
 available while retrying a failed recipient page. Retain the last successful
-rows during temporary errors. A 404 clears all recipient filters and offsets
-for that job, including in-flight reads. A `DEVICE_NOT_FOUND` response or
-device removal clears all Blast data for the slot. Use synthetic recipients
-in tests.
+rows during temporary errors. Publish the action's returned summary immediately
+and refresh in the background so controls stay usable. A 404 clears all filters
+and offsets for the job, including in-flight reads. A previously known job
+can disappear on slot purge even if the alias already exists again. Refresh
+the registry and clear stale Blast pages for that slot generation, as for
+`DEVICE_NOT_FOUND`. Never evict a newer generation on a late 404. Use
+synthetic recipients in tests.
 
 ## Browser calls
 

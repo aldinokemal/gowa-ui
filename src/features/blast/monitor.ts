@@ -1,9 +1,11 @@
 import type { Query, QueryClient, QueryFunctionContext, QueryKey } from '@tanstack/react-query'
 import {
+  blastAction,
   getBlast,
   listBlasts,
   listRecipients,
   type Blast,
+  type BlastAction,
   type BlastScope,
   type Recipient,
 } from '@/api/blast'
@@ -28,6 +30,24 @@ export interface BlastPageData {
   error?: ApiError
 }
 
+// The POST already has the new summary. Don't wait for a slow recipient page
+// to let the operator pause or cancel, or let an older poll undo the action.
+export async function runBlastAction(
+  client: QueryClient,
+  scope: BlastScope,
+  id: string,
+  action: BlastAction,
+) {
+  const updated = await blastAction(scope, id, action)
+  const filter = { queryKey: ['blasts', scope] }
+  await client.cancelQueries(filter)
+  client.setQueriesData<BlastPageData>(filter, (page) => {
+    if (!page?.blasts.some((blast) => blast.id === id)) return
+    return { ...page, blasts: page.blasts.map((blast) => (blast.id === id ? updated : blast)) }
+  })
+  void client.invalidateQueries(filter)
+}
+
 // A confirmed deletion applies to every cached filter and offset, including requests
 // still in flight. The read that saw the 404 will return the empty page itself.
 export function forgetMissingBlast(
@@ -38,10 +58,23 @@ export function forgetMissingBlast(
   current?: QueryKey,
 ): BlastPageData {
   const missingDevice = error.code === 'DEVICE_NOT_FOUND'
+  const { connectionId, device, createdAt } = scope
+  const generation = ['blasts', { connectionId, device, createdAt }]
+  // Jobs only disappear on slot purge. If the alias was already recreated,
+  // the server reports NOT_FOUND for the old job instead of DEVICE_NOT_FOUND.
+  const knownJob =
+    id &&
+    error.code === 'NOT_FOUND' &&
+    client
+      .getQueriesData<BlastPageData>({ queryKey: generation })
+      .some(([, page]) => page?.blasts?.some((blast) => blast.id === id))
+  if (knownJob && !missingDevice) {
+    const related = { queryKey: generation, predicate: (query: Query) => query.queryKey[2] !== id }
+    client.removeQueries({ ...related, type: 'inactive' })
+    void client.resetQueries(related)
+  }
   const filter = {
-    queryKey: missingDevice
-      ? ['blasts', { connectionId: scope.connectionId, device: scope.device }]
-      : ['blasts', scope, id],
+    queryKey: missingDevice ? generation : [...generation, id],
     predicate: (query: Query) => query.queryKey !== current,
   }
   const empty = { blasts: [], recipients: [], error }
@@ -49,7 +82,8 @@ export function forgetMissingBlast(
   // An action or late response can also invalidate the page currently on screen.
   void client.cancelQueries(filter)
   client.setQueriesData(filter, empty)
-  if (missingDevice) void client.invalidateQueries({ queryKey: ['devices'] })
+  if (missingDevice || knownJob)
+    void client.invalidateQueries({ queryKey: ['devices', connectionId] })
   return empty
 }
 

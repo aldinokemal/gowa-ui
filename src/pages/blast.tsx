@@ -12,7 +12,6 @@ import {
   XCircle,
 } from 'lucide-react'
 import {
-  blastAction,
   blastStatuses,
   PAGE_SIZE,
   recipientStatuses,
@@ -42,6 +41,7 @@ import {
   blastScope,
   forgetMissingBlast,
   readBlastPage,
+  runBlastAction,
   type BlastPageData,
 } from '@/features/blast/monitor'
 import { useAppInfo } from '@/hooks/use-app-info'
@@ -251,13 +251,13 @@ function Manager({ scope }: { scope: BlastScope }) {
     setBusy(true)
     setActionError('')
     try {
-      await blastAction(scope, blast.id, action)
+      await runBlastAction(client, scope, blast.id, action)
     } catch (err) {
       const error = toApiError(err)
       if (error.status === 404) forgetMissingBlast(client, scope, blast.id, error)
+      else void client.invalidateQueries({ queryKey: prefix })
       setActionError(error.message)
     } finally {
-      await client.invalidateQueries({ queryKey: prefix })
       setBusy(false)
     }
   }

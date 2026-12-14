@@ -17,6 +17,7 @@ export type BlastAction = 'pause' | 'resume' | 'cancel'
 export interface BlastScope {
   connectionId: string
   device: string
+  createdAt: string
   account?: string
   senderRef?: string
 }

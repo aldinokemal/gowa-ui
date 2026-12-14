@@ -69,7 +69,7 @@ describe('Blast', () => {
     const html = renderToStaticMarkup(
       <QueryClientProvider client={new QueryClient()}>
         <CreateBlast
-          scope={{ connectionId: 'example', device: 'sample' }}
+          scope={{ connectionId: 'example', device: 'sample', createdAt: '2026-01-01T00:00:00Z' }}
           close={() => {}}
           created={() => {}}
         />

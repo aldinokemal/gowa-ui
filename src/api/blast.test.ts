@@ -14,6 +14,7 @@ import {
 const scope = {
   connectionId: 'server',
   device: 'branch/a',
+  createdAt: '2026-12-01T00:00:00Z',
   account: '12025550101@s.whatsapp.net',
   senderRef: 'sender-a',
 }

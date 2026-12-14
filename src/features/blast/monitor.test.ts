@@ -5,7 +5,7 @@ import { http } from '@/lib/http'
 import { useConnection } from '@/stores/connection'
 import { useDeviceStore } from '@/stores/device'
 import { pollInterval } from './draft'
-import { blastScope, readBlastPage } from './monitor'
+import { blastScope, readBlastPage, runBlastAction } from './monitor'
 
 const slot = {
   id: 'sales',
@@ -204,6 +204,114 @@ describe('Blast monitoring', () => {
     expect(client.getQueryData(overview)).toBeUndefined()
     expect(client.getQueryData(sibling)).toBeDefined()
     expect(client.getQueryData(anotherServer)).toBeDefined()
+    client.clear()
+  })
+
+  it('forgets the old overview and other jobs when a previously listed job disappears', async () => {
+    useConnection.setState({ connectionId: scope.connectionId })
+    const client = new QueryClient()
+    const overview = ['blasts', scope, undefined, 'all', 0, 'server']
+    const second = ['blasts', scope, 'second', 'all', 0, 'server']
+    const registry = ['devices', scope.connectionId]
+    client.setQueryData(registry, { pages: [{ data: [slot] }] })
+    client.setQueryData(overview, { blasts: [{ id: 'job' }, { id: 'second' }] })
+    client.setQueryData(second, { recipients: [{ message: 'old private row' }] })
+    vi.spyOn(http, 'get')
+      .mockRejectedValueOnce({ status: 404, code: 'NOT_FOUND', message: 'Blast not found' })
+      .mockRejectedValueOnce({ status: 502, code: 'GATEWAY', message: 'Unavailable' })
+    await fetchPage(client)
+    expect(client.getQueryState(registry)?.isInvalidated).toBe(true)
+    expect(client.getQueryData(overview)).toBeUndefined()
+    await expect(
+      client.fetchQuery({
+        queryKey: second,
+        queryFn: (ctx) => readBlastPage(scope, 'second', 'all', 0, ctx),
+      }),
+    ).rejects.toMatchObject({ status: 502 })
+    expect(client.getQueryData(second)).toBeUndefined()
+    client.clear()
+  })
+
+  it('leaves a replacement slot and its active reads untouched on a late device 404', async () => {
+    useConnection.setState({ connectionId: scope.connectionId })
+    const client = new QueryClient()
+    const next = blastScope('server', { ...slot, created_at: '2026-12-02T00:00:00Z' })
+    const overview = ['blasts', next, undefined, 'all', 0, 'server']
+    const fresh = { blasts: [{ id: 'new', status: 'running' }], recipients: [] }
+    let release!: () => void
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    vi.spyOn(http, 'get').mockRejectedValueOnce({
+      status: 404,
+      code: 'DEVICE_NOT_FOUND',
+      message: 'Old slot gone',
+    })
+    const observer = new QueryObserver(client, {
+      queryKey: overview,
+      initialData: fresh,
+      queryFn: async () => {
+        await held
+        return fresh
+      },
+    })
+    const unsubscribe = observer.subscribe(() => {})
+    await fetchPage(client)
+    expect(observer.getCurrentResult().data).toEqual(fresh)
+    expect(observer.getCurrentResult().isFetching).toBe(true)
+    release()
+    unsubscribe()
+    client.clear()
+  })
+
+  it('publishes the confirmed action before refresh and rejects stale polls after a 502', async () => {
+    useConnection.setState({ connectionId: scope.connectionId })
+    const client = new QueryClient()
+    const paused = { id: 'job', status: 'paused' }
+    const resumed = { ...paused, status: 'queued' }
+    const previous = { blasts: [paused], recipients: [{ row: 2, message: 'last page' }] }
+    const overview = ['blasts', scope, undefined, 'all', 0, 'server']
+    client.setQueryData(overview, { blasts: [paused, { id: 'other' }] })
+    vi.spyOn(http, 'post').mockResolvedValueOnce({ data: { results: resumed } })
+    let release!: () => void
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const oldOverview = client.fetchQuery({
+      queryKey: overview,
+      queryFn: async () => {
+        await held
+        return { blasts: [paused] }
+      },
+    })
+    const queryFn = vi
+      .fn()
+      .mockImplementationOnce(async () => {
+        await held
+        return previous
+      })
+      .mockImplementationOnce(async () => {
+        await held
+        throw { status: 502 }
+      })
+    const observer = new QueryObserver(client, {
+      queryKey: pageKey('all'),
+      initialData: previous,
+      queryFn,
+      retry: false,
+    })
+    const unsubscribe = observer.subscribe(() => {})
+    await runBlastAction(client, scope, 'job', 'resume')
+    expect(queryFn).toHaveBeenCalledTimes(2)
+    expect(observer.getCurrentResult().isFetching).toBe(true)
+    expect(observer.getCurrentResult().data).toEqual({ ...previous, blasts: [resumed] })
+    expect(client.getQueryState(overview)?.fetchStatus).toBe('idle')
+    release()
+    await oldOverview
+    await vi.waitFor(() => expect(observer.getCurrentResult().isError).toBe(true))
+    expect(observer.getCurrentResult().data).toEqual({ ...previous, blasts: [resumed] })
+    expect(client.getQueryData(overview)).toEqual({ blasts: [resumed, { id: 'other' }] })
+    unsubscribe()
     client.clear()
   })
 
