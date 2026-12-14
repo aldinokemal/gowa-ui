@@ -29,7 +29,8 @@ The dashboard talks to gowa from the browser, so the server needs a few cross-or
 
 ## Blast
 
-When the server reports `blast_sends: true` in `/app/info`, select a device
+gowa-ui 1.17.0 adds CSV Blast for GOWA 10.3.0. The dashboard shows Blast
+when the server reports `blast_sends: true` in `/app/info`. Select a device
 and open **Messaging → Blast → Create Blast**.
 
 1. Download the CSV template and add one consenting recipient per row. Use
