@@ -47,17 +47,18 @@ http.interceptors.request.use(
   { synchronous: true },
 )
 
+function assertResponseConnection(config: GuardedConfig) {
+  if (config.gowaConnectionId !== useConnection.getState().connectionId) {
+    throw new TransportGuardError(
+      'STALE_CONNECTION',
+      'Connection changed before the response arrived',
+    )
+  }
+}
+
 http.interceptors.response.use(
   (response: AxiosResponse) => {
-    const sentAs = (response.config as GuardedConfig).gowaConnectionId
-    if (sentAs !== useConnection.getState().connectionId) {
-      return Promise.reject(
-        new TransportGuardError(
-          'STALE_CONNECTION',
-          'Connection changed before the response arrived',
-        ),
-      )
-    }
+    assertResponseConnection(response.config)
     return response
   },
   async (error: unknown) => {
@@ -69,6 +70,10 @@ http.interceptors.response.use(
       } catch {
         // Not JSON (e.g. Basic Auth's plain "Unauthorized"); the status still applies.
       }
+    }
+    // A connection can change while a Blob error body is being read.
+    if (error instanceof AxiosError && error.response) {
+      assertResponseConnection(error.response.config)
     }
     const apiError = toApiError(error)
     // gowa also answers 401 AUTHENTICATION_ERROR when the selected device is not

@@ -21,17 +21,30 @@ cache scoping or build and verification commands change.
 
 Show the Blast menu and enable `/blast` only when `/app/info` reports
 `blast_sends: true`. Pin every request to the original connection and device.
-Remount the wizard on either change. Keep the CSV, media, preview and retry key
-in component memory. Use only `recipients_csv` for the initial header check.
-A full multipart preview must match the current draft before starting. Reuse
-the same `Idempotency-Key` on retries until the draft changes. A scheduled
+Remount the wizard on connection, slot or paired account changes. Keep the
+CSV, media, preview and retry key in component memory. Use only `recipients_csv`
+for the initial header check. Before a full preview, require a confirmed JID
+or phone and an opaque `sender_ref` from the selected `/devices` record. Match
+the preview reference to that record, show the account near consent, and echo
+the reference in the create form. On a mismatch or 409, clear the review and
+consent and refresh the registry. A missed WebSocket event or failed registry
+refresh must never permit a different sender. The same account and slot keep
+their `created_at` and `sender_ref` across a server restart.
+Reuse the same `Idempotency-Key` until inputs actually change. Reselecting a
+timezone or reinserting an identical tag preserves the key. Replacing a CSV or
+attachment invalidates the preview even if the filename matches. A scheduled
 start in the past is allowed only for an unchanged submission retry.
 
 Blast and recipient pages use explicit 25-row offsets with `listPage` validation.
 Refresh active rows every two seconds, including paused or cancelled blasts
 with a send still in progress. Continue polling empty overview filters and
 paused details for new work. Read the summary before its recipient page
-so the last refresh includes the final outcome. Use synthetic recipients in tests.
+so the last refresh includes the final outcome. Keep the summary and controls
+available while retrying a failed recipient page. Retain the last successful
+rows during temporary errors. A 404 clears all recipient filters and offsets
+for that job, including in-flight reads. A `DEVICE_NOT_FOUND` response or
+device removal clears all Blast data for the slot. Use synthetic recipients
+in tests.
 
 ## Browser calls
 

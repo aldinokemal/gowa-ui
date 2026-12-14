@@ -40,6 +40,7 @@ import { StateBadge } from '@/features/devices/state-badge'
 import { DeviceWebhookDialog } from '@/features/devices/webhook-dialog'
 import { useAppInfo } from '@/hooks/use-app-info'
 import { useDeviceAvatar } from '@/hooks/use-device-avatar'
+import { forgetRemovedDevice } from '@/hooks/use-devices'
 import { toApiError } from '@/lib/api-error'
 import { formatDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -99,8 +100,7 @@ export function DeviceCard({
     mutationFn: () => removeDevice(device.id),
     onSuccess: () => {
       toast.success(`Device ${device.id} removed`)
-      if (selected) selectDevice(null)
-      void invalidate()
+      forgetRemovedDevice(queryClient, device.id)
     },
     onError: (error) => toast.error(toApiError(error).message),
   })

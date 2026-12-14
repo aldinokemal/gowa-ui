@@ -47,13 +47,25 @@ and open **Messaging → Blast → Create Blast**.
    failures. The default is two seconds.
 3. Review up to three personalized messages and the minimum duration.
    Select a recipient to see the full message and any shared media.
-   Confirm recipient consent and choose **Start Blast**. If the request
-   times out, retry from that same preview to reuse the request key, even
-   after a scheduled start has passed. Edits create a new request.
-   Switching devices or servers discards the draft.
+   Check the account beside the consent checkbox, confirm recipient consent
+   and choose **Start Blast**. The dashboard verifies the sender against the
+   selected device before showing the preview. The server checks it again
+   at submission. If verification fails, check the paired account and preview
+   again. Switching devices, accounts or servers discards the draft.
 
-Open **Details** to filter recipient outcomes. Sent means the WhatsApp server
-acknowledged the message. Delivery and reading are unconfirmed. Unknown outcomes
+If the request times out, retry from the same preview to reuse the request
+key, even after a scheduled start has passed. Selecting the same timezone or
+replacing a tag with itself keeps the key. Edits that change the message,
+settings or files start a new request. A server restart preserves the retry
+while this page stays open and the same account remains paired to the same
+slot. Deleting and recreating a slot discards the draft.
+
+Open **Details** to filter recipient outcomes. If a recipient page temporarily
+fails to load, its summary, controls and previously loaded rows stay available
+while the dashboard retries. If the server reports that a blast is gone, the
+dashboard clears its recipient data across all filters and pages. Sent means
+the WhatsApp server acknowledged the message.
+Delivery and reading are unconfirmed. Unknown outcomes
 are never retried automatically. Pausing holds up later blasts on the same device.
 Cancelling stops pending sends. A message already in progress can still finish.
 

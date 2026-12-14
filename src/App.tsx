@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { toast } from 'sonner'
 import { AppShell } from '@/components/layout/app-shell'
+import { forgetRemovedDevice } from '@/hooks/use-devices'
 import { onWsEvent } from '@/lib/events'
 import { wsClient } from '@/lib/ws'
 import { useConnection } from '@/stores/connection'
@@ -54,10 +55,8 @@ function useBootstrap() {
             break
           }
           case 'DEVICE_REMOVED': {
-            void queryClient.invalidateQueries({ queryKey: ['devices'] })
             const removed = (event.result as { device_id?: string } | null)?.device_id
-            const { selectedDeviceId, selectDevice } = useDeviceStore.getState()
-            if (removed && removed === selectedDeviceId) selectDevice(null)
+            forgetRemovedDevice(queryClient, removed)
             break
           }
           default:

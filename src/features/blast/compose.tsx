@@ -173,6 +173,7 @@ export function Compose({
             <TimezoneField
               value={draft.timezone}
               onChange={(timezone) => {
+                if (timezone === draft.timezone) return
                 const moved = rezone(draft.scheduled_at, draft.timezone, timezone)
                 patch({
                   timezone,

@@ -14,7 +14,11 @@ export function pollInterval(
   blasts: Pick<Blast, 'status' | 'sending'>[],
   id: string | undefined,
   status: string,
+  errorStatus?: number,
 ) {
+  if (errorStatus === 404) return false
+  // Retry a missing summary or recipient page, including a failed final refresh.
+  if (id && errorStatus !== undefined) return 2000
   if (blasts.some(isActive) || (!id && (status === 'queued' || status === 'running'))) return 2000
   if (!id || blasts[0]?.status === 'paused') return 10000
   return false
@@ -23,6 +27,12 @@ export function pollInterval(
 export interface Attempt {
   draft: BlastDraft
   key: string
+}
+
+// The preview and retry key belong to the draft. Preserve its identity on a no-op.
+export function patchDraft(draft: BlastDraft, change: Partial<BlastDraft>): BlastDraft {
+  const keys = Object.keys(change) as (keyof BlastDraft)[]
+  return keys.every((key) => draft[key] === change[key]) ? draft : { ...draft, ...change }
 }
 
 export function attemptFor(draft: BlastDraft, previous?: Attempt): Attempt {
@@ -47,6 +57,7 @@ export function validRows(preview: BlastPreview) {
 export function canStart(draft: BlastDraft, review: Review, consent: boolean, attempt?: Attempt) {
   return (
     consent &&
+    Boolean(review.preview.sender_ref?.trim()) &&
     draft === review.draft &&
     validRows(review.preview) &&
     review.preview.previews?.length > 0 &&

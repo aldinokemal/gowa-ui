@@ -190,7 +190,7 @@ export function MessagePreviews({
               <Dialog>
                 <DialogTrigger
                   aria-label={'Preview message for +' + phone}
-                  className="focus-visible:after:ring-ring cursor-pointer text-left text-[15px] font-semibold tabular-nums outline-none after:absolute after:inset-0 after:z-10 focus-visible:after:ring-2 focus-visible:after:ring-inset"
+                  className="focus-visible:after:ring-ring max-w-full cursor-pointer text-left text-[15px] font-semibold wrap-anywhere tabular-nums outline-none after:absolute after:inset-0 after:z-10 focus-visible:after:ring-2 focus-visible:after:ring-inset"
                 >
                   +{phone}
                 </DialogTrigger>
@@ -225,7 +225,10 @@ export function MessagePreviews({
               </div>
             </div>
             <Attachment draft={draft} url={url} thumbnail />
-            <ChevronRight aria-hidden="true" className="text-muted-foreground size-4 shrink-0" />
+            <ChevronRight
+              aria-hidden="true"
+              className="text-muted-foreground hidden size-4 shrink-0 sm:block"
+            />
           </div>
         </li>
       ))}

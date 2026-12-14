@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, ArrowRight, Check, Download, Loader2, Send } from 'lucide-react'
 import {
+  BlastSenderError,
   createBlast,
   previewBlast,
   type BlastDraft,
@@ -17,7 +19,8 @@ import { browserTimezone } from '@/features/send/use-schedule-draft'
 import { toApiError } from '@/lib/api-error'
 import { cn } from '@/lib/utils'
 import { Compose } from './compose'
-import { attemptFor, type Attempt, canStart, validRows, type Review } from './draft'
+import { attemptFor, type Attempt, canStart, patchDraft, validRows, type Review } from './draft'
+import { forgetMissingBlast } from './monitor'
 import { Counts, MessagePreviews } from './preview'
 
 const template = 'data:text/csv;charset=utf-8,' + encodeURIComponent('phone,name\r\n')
@@ -33,6 +36,7 @@ export function CreateBlast({
   close: () => void
   created: (id: string) => void
 }) {
+  const client = useQueryClient()
   const [step, setStep] = useState(0)
   const [source, setSource] = useState<Source>()
   const [draft, setDraft] = useState<BlastDraft>(() => ({
@@ -49,12 +53,17 @@ export function CreateBlast({
   const [attempt, setAttempt] = useState<Attempt>()
 
   // Keep files and preview contents local to this device's wizard, outside the query cache.
-  const patch = (change: Partial<BlastDraft>) => {
-    setDraft((previous) => ({ ...previous, ...change }))
+  const invalidate = () => {
     setReview(undefined)
     setConsent(false)
     setError('')
     setAttempt(undefined)
+  }
+  const patch = (change: Partial<BlastDraft>) => {
+    const next = patchDraft(draft, change)
+    if (next === draft) return
+    setDraft(next)
+    invalidate()
   }
   const request = async (run: () => Promise<void>) => {
     setBusy(true)
@@ -62,14 +71,23 @@ export function CreateBlast({
     try {
       await run()
     } catch (err) {
-      setError(toApiError(err).message)
+      const error = toApiError(err)
+      const missing = error.status === 404 && error.code === 'DEVICE_NOT_FOUND'
+      if (missing || err instanceof BlastSenderError || error.status === 409) {
+        setReview(undefined)
+        setConsent(false)
+        if (step === 2) setStep(1)
+        if (missing) forgetMissingBlast(client, scope, undefined, error)
+        else void client.invalidateQueries({ queryKey: ['devices'] })
+      }
+      setError(error.message)
     } finally {
       setBusy(false)
     }
   }
   const upload = (file: File) => {
     setSource(undefined)
-    patch({})
+    invalidate()
     if (!/\.csv$/i.test(file.name)) return setError('Choose a .csv file.')
     if (file.size > 10 * 1024 * 1024) return setError('The CSV exceeds 10 MiB.')
     void request(async () => setSource({ file, summary: await previewBlast(scope, file) }))
@@ -117,10 +135,16 @@ export function CreateBlast({
           setReview({ draft, preview })
         }
         setStep(2)
-      } else if (review && canStart(draft, review, consent, attempt)) {
+      } else if (review?.preview.sender_ref && canStart(draft, review, consent, attempt)) {
         const submission = attemptFor(draft, attempt)
         setAttempt(submission)
-        const result = await createBlast(scope, source.file, draft, submission.key)
+        const result = await createBlast(
+          scope,
+          source.file,
+          draft,
+          submission.key,
+          review.preview.sender_ref,
+        )
         created(result.id)
       }
     })
@@ -236,6 +260,9 @@ export function CreateBlast({
                     <MessagePreviews draft={draft} samples={review.preview.previews} />
                   </div>
                 )}
+                <p className="wrap-anywhere">
+                  Sending from <strong>{scope.account}</strong>
+                </p>
                 <div className="flex items-start gap-2">
                   <Checkbox
                     id="blast-consent"

@@ -17,6 +17,8 @@ export type BlastAction = 'pause' | 'resume' | 'cancel'
 export interface BlastScope {
   connectionId: string
   device: string
+  account?: string
+  senderRef?: string
 }
 
 export interface BlastDraft {
@@ -29,6 +31,7 @@ export interface BlastDraft {
   upload?: File
 }
 export interface BlastPreview {
+  sender_ref?: string
   total: number
   valid: number
   invalid: number
@@ -43,7 +46,7 @@ export interface Blast extends Record<(typeof recipientStatuses)[number], number
   name: string
   message_type: BlastDraft['message_type']
   interval_seconds: number
-  scheduled_at?: string
+  scheduled_at: string
   created_at: string
   updated_at: string
   status: (typeof blastStatuses)[number]
@@ -84,14 +87,46 @@ function multipart(csv: File, draft?: BlastDraft) {
   return form
 }
 
+export class BlastSenderError extends Error {}
+
+function expectedSender(scope: BlastScope) {
+  if (!scope.account?.trim() || !scope.senderRef?.trim()) {
+    throw new BlastSenderError(
+      'Pair the sending account and preview again. If already paired, update GOWA.',
+    )
+  }
+  return scope.senderRef
+}
+
+function checkSender(expected: string, actual?: string) {
+  if (actual !== expected) {
+    throw new BlastSenderError(
+      'Could not verify the sending account. Check the device and preview again.',
+    )
+  }
+}
+
 export async function previewBlast(scope: BlastScope, csv: File, draft?: BlastDraft) {
-  return results<BlastPreview>(
+  // A missed login event can leave this alias pointing at a different account.
+  const expected = draft && expectedSender(scope)
+  const preview = await results<BlastPreview>(
     http.post(path + '/preview', multipart(csv, draft), { headers: headers(scope) }),
   )
+  if (expected) checkSender(expected, preview?.sender_ref)
+  return preview
 }
-export async function createBlast(scope: BlastScope, csv: File, draft: BlastDraft, key: string) {
+export async function createBlast(
+  scope: BlastScope,
+  csv: File,
+  draft: BlastDraft,
+  key: string,
+  senderRef: string,
+) {
+  checkSender(expectedSender(scope), senderRef)
+  const form = multipart(csv, draft)
+  form.append('sender_ref', senderRef)
   return results<Blast>(
-    http.post(path, multipart(csv, draft), {
+    http.post(path, form, {
       headers: { ...headers(scope), 'Idempotency-Key': key },
     }),
   )

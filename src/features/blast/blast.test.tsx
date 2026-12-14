@@ -7,10 +7,23 @@ import BlastPage from '@/pages/blast'
 import { Compose } from './compose'
 import { CreateBlast } from './create'
 import { MessagePreviews } from './preview'
-import { isActive, pollInterval, canStart, attemptFor, insertVariable, type Review } from './draft'
+import {
+  isActive,
+  pollInterval,
+  canStart,
+  attemptFor,
+  insertVariable,
+  patchDraft,
+  type Review,
+} from './draft'
 import type { BlastDraft, BlastPreview } from '@/api/blast'
 
 vi.mock('@/hooks/use-device-guard', () => ({ useSelectedDevice: () => 'sample' }))
+vi.mock('@/hooks/use-devices', () => ({
+  useDevices: () => ({
+    rows: [{ id: 'sample', created_at: '2026-01-01T00:00:00Z', jid: '12025550101@s.whatsapp.net' }],
+  }),
+}))
 
 vi.mock('@/stores/connection', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/stores/connection')>()),
@@ -26,6 +39,7 @@ const draft: BlastDraft = {
   timezone: 'UTC',
 }
 const preview: BlastPreview = {
+  sender_ref: 'sender-a',
   variables: ['phone', 'name'],
   total: 1,
   valid: 1,
@@ -53,11 +67,13 @@ describe('Blast', () => {
   })
   it('starts with a CSV-only upload and a downloadable UTF-8 template', () => {
     const html = renderToStaticMarkup(
-      <CreateBlast
-        scope={{ connectionId: 'example', device: 'sample' }}
-        close={() => {}}
-        created={() => {}}
-      />,
+      <QueryClientProvider client={new QueryClient()}>
+        <CreateBlast
+          scope={{ connectionId: 'example', device: 'sample' }}
+          close={() => {}}
+          created={() => {}}
+        />
+      </QueryClientProvider>,
     )
     expect(html).toContain('accept=".csv"')
     expect(html).toContain('download="blast-template.csv"')
@@ -93,6 +109,9 @@ describe('Blast', () => {
     const review: Review = { draft, preview }
     expect(canStart(draft, review, true)).toBe(true)
     expect(canStart(draft, review, false)).toBe(false)
+    for (const sender_ref of [undefined, '', '   ']) {
+      expect(canStart(draft, { draft, preview: { ...preview, sender_ref } }, true)).toBe(false)
+    }
     expect(canStart({ ...draft, interval_seconds: 3 }, review, true)).toBe(false)
     expect(canStart(draft, { draft, preview: { ...preview, previews: [] } }, true)).toBe(false)
     expect(canStart(draft, { draft, preview: { ...preview, total: 2, invalid: 1 } }, true)).toBe(
@@ -100,6 +119,26 @@ describe('Blast', () => {
     )
     const expired = { ...draft, scheduled_at: '2001-01-01T00:00:00Z' }
     expect(canStart(expired, { draft: expired, preview }, true)).toBe(false)
+  })
+  it('keeps the retry key on unchanged input but invalidates it for a replacement file', () => {
+    const upload = new File(['a'], 'guide.pdf')
+    const scheduled: BlastDraft = {
+      ...draft,
+      message_type: 'file',
+      scheduled_at: '2030-01-01T02:00:00.000Z',
+      upload,
+    }
+    const attempt = attemptFor(scheduled)
+    const sameZone = patchDraft(scheduled, {
+      timezone: 'UTC',
+      scheduled_at: scheduled.scheduled_at,
+    })
+    const sameTag = insertVariable(sameZone.template, 3, 11, 'name')
+    const unchanged = patchDraft(sameZone, { template: sameTag.value })
+    expect(attemptFor(unchanged, attempt)).toBe(attempt)
+    const replacement = patchDraft(unchanged, { upload: new File(['b'], 'guide.pdf') })
+    expect(attemptFor(replacement, attempt).key).not.toBe(attempt.key)
+    expect(canStart(replacement, { draft: scheduled, preview }, true, attempt)).toBe(false)
   })
   it('replays only a submitted, unchanged draft after the scheduled time passes', () => {
     const scheduled = { ...draft, scheduled_at: '2030-01-01T00:00:00Z' }
@@ -156,10 +195,11 @@ describe('Blast', () => {
     const html = renderToStaticMarkup(
       <MessagePreviews
         draft={{ ...draft, message_type, upload: new File(['private content'], 'guide.pdf') }}
-        samples={[{ phone: '12025550101', message: '' }]}
+        samples={[{ phone: '120255501019999', message: '' }]}
       />,
     )
-    expect(html).toContain('+12025550101')
+    expect(html).toContain('aria-label="Preview message for +120255501019999"')
+    expect(html).toContain('>+120255501019999</button>')
     expect(html).toContain(label)
     expect(html).not.toContain('private content')
   })

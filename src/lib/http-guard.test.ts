@@ -208,6 +208,16 @@ describe('401 responses', () => {
     expect(useConnection.getState().status).toBe('unauthorized')
   })
 
+  it('ignores a late 401 from a previous connection', async () => {
+    http.defaults.adapter = rejectWith401('Unauthorized')
+    connect()
+    const pending = listDevices()
+    useConnection.setState({ baseUrl: 'https://b.example', connectionId: 'next' })
+
+    await expect(pending).rejects.toMatchObject({ code: 'STALE_CONNECTION' })
+    expect(useConnection.getState().status).toBe('connected')
+  })
+
   it('stays connected when the selected device is not connected', async () => {
     http.defaults.adapter = rejectWith401({
       code: 'AUTHENTICATION_ERROR',

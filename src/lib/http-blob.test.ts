@@ -31,6 +31,19 @@ describe('blob downloads', () => {
     await expect(exportParticipantsCsv('')).rejects.toMatchObject({ status: 400, ...body })
   })
 
+  it('rechecks the connection after reading an unauthorized Blob', async () => {
+    const body = new Blob()
+    body.text = async () => {
+      useConnection.setState({ baseUrl: 'https://b.example', connectionId: 'next' })
+      return 'Unauthorized'
+    }
+    http.defaults.adapter = failWith(401, body)
+    connect()
+
+    await expect(exportParticipantsCsv('group')).rejects.toMatchObject({ code: 'STALE_CONNECTION' })
+    expect(useConnection.getState().status).toBe('connected')
+  })
+
   it('keeps the status when the Blob body is not JSON', async () => {
     http.defaults.adapter = failWith(502, new Blob(['<html>bad gateway</html>']))
     connect()

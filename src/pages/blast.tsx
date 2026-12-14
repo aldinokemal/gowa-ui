@@ -1,4 +1,3 @@
-import type { Pagination } from '@/api/types'
 import { useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -15,9 +14,6 @@ import {
 import {
   blastAction,
   blastStatuses,
-  getBlast,
-  listBlasts,
-  listRecipients,
   PAGE_SIZE,
   recipientStatuses,
   type Blast,
@@ -42,8 +38,15 @@ import {
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { CreateBlast } from '@/features/blast/create'
 import { pollInterval } from '@/features/blast/draft'
+import {
+  blastScope,
+  forgetMissingBlast,
+  readBlastPage,
+  type BlastPageData,
+} from '@/features/blast/monitor'
 import { useAppInfo } from '@/hooks/use-app-info'
 import { DeviceGuard, useSelectedDevice } from '@/hooks/use-device-guard'
+import { useDevices } from '@/hooks/use-devices'
 import { toApiError } from '@/lib/api-error'
 import { formatDate } from '@/lib/format'
 import { scopedQueryKey, trackedQueryFn } from '@/lib/private-query'
@@ -74,10 +77,7 @@ function Summary({
             </div>
             <p className="text-muted-foreground text-xs">
               <span className="capitalize">{blast.message_type}</span> · {blast.interval_seconds}s
-              interval ·{' '}
-              {blast.scheduled_at
-                ? 'Scheduled ' + formatDate(blast.scheduled_at)
-                : 'Created ' + formatDate(blast.created_at)}
+              interval · Start {formatDate(blast.scheduled_at)}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -203,30 +203,31 @@ function Manager({ scope }: { scope: BlastScope }) {
   const [busy, setBusy] = useState(false)
   const [actionError, setActionError] = useState('')
   const prefix = ['blasts', scope]
-  const query = useQuery<{ blasts: Blast[]; recipients: Recipient[]; pagination?: Pagination }>({
+  const query = useQuery<BlastPageData>({
     queryKey: scopedQueryKey([...prefix, id, status, offset], scope.connectionId),
     enabled: !creating,
-    queryFn: trackedQueryFn(scope.connectionId, async () => {
-      if (!id) {
-        const page = await listBlasts(scope, status, offset)
-        return { blasts: page.data, recipients: [], pagination: page.pagination }
-      }
-      // Read rows after the summary so the final poll reflects any finishing send.
-      const blast = await getBlast(scope, id)
-      const page = await listRecipients(scope, id, status, offset)
-      return { blasts: [blast], recipients: page.data, pagination: page.pagination }
-    }),
-    refetchInterval: ({ state }) => pollInterval(state.data?.blasts ?? [], id, status),
+    queryFn: (ctx) =>
+      trackedQueryFn(scope.connectionId, () => readBlastPage(scope, id, status, offset, ctx))(),
+    refetchInterval: ({ state }) =>
+      pollInterval(
+        state.data?.blasts ?? [],
+        id,
+        status,
+        state.error ? toApiError(state.error).status : state.data?.error?.status,
+      ),
   })
+  const data = query.data
+  const error = query.error ? toApiError(query.error) : data?.error
   // Return to the previously loaded page if a page change fails.
   useEffect(() => {
-    if (!query.error || query.data || offset === lastOffset) return
-    setActionError(toApiError(query.error).message)
-    setOffset(lastOffset)
-  }, [query.data, query.error, offset, lastOffset])
+    if (offset === lastOffset || query.isFetching) return
+    if (error && error.status !== 404) {
+      setActionError(error.message)
+      setOffset(lastOffset)
+    } else if (data && !error) setLastOffset(offset)
+  }, [data, error, offset, lastOffset, query.isFetching])
   const changePage = (next: number) => {
     setActionError('')
-    setLastOffset(offset)
     setOffset(next)
   }
   const open = (next?: string) => {
@@ -251,8 +252,10 @@ function Manager({ scope }: { scope: BlastScope }) {
     setActionError('')
     try {
       await blastAction(scope, blast.id, action)
-    } catch (error) {
-      setActionError(toApiError(error).message)
+    } catch (err) {
+      const error = toApiError(err)
+      if (error.status === 404) forgetMissingBlast(client, scope, blast.id, error)
+      setActionError(error.message)
     } finally {
       await client.invalidateQueries({ queryKey: prefix })
       setBusy(false)
@@ -269,7 +272,6 @@ function Manager({ scope }: { scope: BlastScope }) {
         }}
       />
     )
-  const data = query.data
   const total = data?.pagination?.total ?? 0
   const count = (id ? data?.recipients.length : data?.blasts.length) ?? 0
   const summary = data?.blasts.map((blast) => (
@@ -342,13 +344,13 @@ function Manager({ scope }: { scope: BlastScope }) {
           <RefreshCw className={query.isFetching ? 'animate-spin' : ''} />
         </Button>
       </div>
-      {(actionError || query.error) && (
+      {(actionError || error) && (
         <p role="alert" className="text-destructive text-sm wrap-anywhere">
-          {actionError || toApiError(query.error).message}
+          {actionError || error?.message}
         </p>
       )}
       {query.isLoading && <Skeleton className="h-32" />}
-      {data && !count && (
+      {data && !error && !count && (
         <EmptyState
           icon={Megaphone}
           title={id ? 'No recipients' : 'No blasts'}
@@ -360,7 +362,7 @@ function Manager({ scope }: { scope: BlastScope }) {
         />
       )}
       {id ? data && count > 0 && <Recipients rows={data.recipients} /> : summary}
-      {(offset > 0 || total > PAGE_SIZE) && (
+      {error?.status !== 404 && (offset > 0 || total > PAGE_SIZE) && (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-muted-foreground text-sm">
             {count ? offset + 1 + '–' + (offset + count) : 0} of {total}
@@ -394,10 +396,14 @@ function Manager({ scope }: { scope: BlastScope }) {
 export default function BlastPage() {
   const { data: info, isLoading } = useAppInfo()
   const device = useSelectedDevice()
+  const devices = useDevices()
   const connectionId = useConnection((state) => state.connectionId)
   if (isLoading) return <Skeleton className="h-32" />
   if (!connectionId || info?.blast_sends !== true)
     return <EmptyState icon={Megaphone} title="Blast is unavailable on this server" />
-  if (!device) return <DeviceGuard />
-  return <Manager key={JSON.stringify([connectionId, device])} scope={{ connectionId, device }} />
+  const slot = devices.rows.find((row) => row.id === device)
+  if (device && !slot && devices.isFetching) return <Skeleton className="h-32" />
+  if (!slot) return <DeviceGuard />
+  const scope = blastScope(connectionId, slot)
+  return <Manager key={JSON.stringify(scope)} scope={scope} />
 }

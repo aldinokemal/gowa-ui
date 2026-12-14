@@ -24,6 +24,8 @@ export interface RegistryDevice {
   display_name?: string
   state: DeviceState
   jid?: string
+  /** Opaque Blast sender identity. Absent for unpaired devices and older servers. */
+  sender_ref?: string
   created_at: string
 }
 
