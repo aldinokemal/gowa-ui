@@ -33,7 +33,7 @@ When the server reports `blast_sends: true` in `/app/info`, select a device
 and open **Messaging → Blast → Create Blast**.
 
 1. Download the CSV template and add one consenting recipient per row. Use
-   comma-separated UTF-8. Each CSV can contain up to 100,000 data rows and
+   comma-separated UTF-8. The CSV, Blast name and template cannot contain NUL bytes. Each CSV can contain up to 100,000 data rows and
    256 columns, with a maximum of 256 KiB per record and 10 MiB per file.
    The required `phone` column accepts
    international numbers such as `+12025550101`. Groups and duplicate numbers
@@ -68,6 +68,18 @@ the WhatsApp server acknowledged the message.
 Delivery and reading are unconfirmed. Unknown outcomes
 are never retried automatically. Pausing holds up later blasts on the same device.
 Cancelling stops pending sends. A message already in progress can still finish.
+
+### Storage and restarts
+
+Blast uses the server's chat database. On servers with `--chat-storage-uri`,
+a PostgreSQL `DB_URI` stores the queue, recipient outcomes, and chat history
+by default. The dashboard only needs the server URL and API credentials.
+The session store shown by `/app/metrics` can differ from the chat database.
+
+A database switch does not copy drafts or queued work. Back up the database
+and the matching `storages/blasts/` and `storages/scheduled/` attachments.
+See [storage settings](https://docs.gowaoss.dev/configuration#storage)
+before switching an existing installation.
 
 ## Browser voice calls (beta)
 
