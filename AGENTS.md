@@ -23,13 +23,20 @@ Show the Blast menu and enable `/blast` only when `/app/info` reports
 `blast_sends: true`. Pin every request to the original connection and device.
 Remount the wizard on connection, slot or paired account changes. Keep the
 CSV, media, preview and retry key in component memory. Use only `recipients_csv`
-for the initial header check. Before a full preview, require a confirmed JID
-or phone and an opaque `sender_ref` from the selected `/devices` record. Match
+for the initial header check. Request `include_sender_ref=true` on every
+registry page. Older servers ignore this option and may omit `sender_ref`.
+Before a full preview, require a confirmed JID or phone and an opaque
+`sender_ref` from the selected `/devices` record. Match
 the preview reference to that record, show the account near consent, and echo
 the reference in the create form. On a mismatch or 409, clear the review and
 consent and refresh the registry. A missed WebSocket event or failed registry
 refresh must never permit a different sender. The same account and slot keep
 their `created_at` and `sender_ref` across a server restart.
+
+Keep database selection on the server. A PostgreSQL session store can coexist
+with retained SQLite chat or OAuth files after an upgrade. Do not infer queue
+storage or Blast support from `session_store` in `/app/metrics`.
+
 Reuse the same `Idempotency-Key` until inputs actually change. Reselecting a
 timezone or reinserting an identical tag preserves the key. Replacing a CSV or
 attachment invalidates the preview even if the filename matches. A scheduled

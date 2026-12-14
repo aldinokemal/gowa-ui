@@ -52,6 +52,29 @@ describe('registry pagination', () => {
     expect(get).toHaveBeenCalledTimes(2)
   })
 
+  it('opts in to Blast sender references on every registry page', async () => {
+    const get = vi.spyOn(http, 'get').mockImplementation(async (_url, config) => {
+      if (!config?.params) throw new Error('Missing page parameters')
+      const { offset, limit, include_sender_ref } = config.params as {
+        offset: number
+        limit: number
+        include_sender_ref?: boolean
+      }
+      const data = devices
+        .slice(offset, offset + limit)
+        .map((slot) => (include_sender_ref ? { ...slot, sender_ref: 'sender-' + slot.id } : slot))
+      return { data: { results: { data, pagination: { limit, offset, total: devices.length } } } }
+    })
+    const first = await listDevices()
+    const last = await listDevices(nextListOffset(first))
+    expect(get.mock.calls).toEqual([
+      ['/devices', { params: { limit: 25, offset: 0, include_sender_ref: true } }],
+      ['/devices', { params: { limit: 25, offset: 25, include_sender_ref: true } }],
+    ])
+    expect(first.data[0].sender_ref).toBe('sender-slot-1')
+    expect(last.data[0].sender_ref).toBe('sender-slot-26')
+  })
+
   it('surfaces a malformed v10 response instead of treating it as a complete v9 array', async () => {
     vi.spyOn(http, 'get').mockResolvedValue({ data: { results: { data: devices } } })
     await expect(listDevices()).rejects.toThrow()

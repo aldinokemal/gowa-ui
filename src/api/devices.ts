@@ -17,7 +17,7 @@ const enc = encodeURIComponent
 
 export async function listDevices(offset = 0): Promise<ListPage<RegistryDevice>> {
   const response = await results<RegistryDevice[] | ListPage<RegistryDevice> | null>(
-    http.get('/devices', { params: { limit: 25, offset } }),
+    http.get('/devices', { params: { limit: 25, offset, include_sender_ref: true } }),
   )
   if (response === null || Array.isArray(response)) return listPage(response)
   if (!response?.pagination) throw new Error('Invalid pagination in device registry response')

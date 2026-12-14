@@ -71,10 +71,13 @@ Cancelling stops pending sends. A message already in progress can still finish.
 
 ### Storage and restarts
 
-Blast uses the server's chat database. On servers with `--chat-storage-uri`,
-a PostgreSQL `DB_URI` stores the queue, recipient outcomes, and chat history
-by default. The dashboard only needs the server URL and API credentials.
-The session store shown by `/app/metrics` can differ from the chat database.
+Blast uses the server's chat database. On fresh installations with
+`--chat-storage-uri` support, a PostgreSQL `DB_URI` stores the queue,
+recipient outcomes and chat history by default. On upgrade, GOWA automatically
+keeps each existing `storages/chatstorage.db` and `storages/oauth.db` file
+unless you set its corresponding `CHAT_STORAGE_URI` or `MCP_OAUTH_DB_URI`.
+The session store shown by `/app/metrics` can therefore differ from the chat
+database. The dashboard only needs the server URL and API credentials.
 
 A database switch does not copy drafts or queued work. Back up the database
 and the matching `storages/blasts/` and `storages/scheduled/` attachments.
@@ -119,7 +122,9 @@ to remove the server copy sooner. Recording is off by default and limited to
 
 On a v10 server, the device dashboard and device picker load the first 25 slots.
 Choose **Load more devices** to reach the next page. The dashboard keeps a saved
-device selection while it looks for that slot on later pages.
+device selection while it looks for that slot on later pages. Each registry
+page requests `GET /devices?include_sender_ref=true` for the Blast sender check.
+Older servers ignore this option and still support device selection.
 
 On a v9 server, the device registry and joined groups arrive as complete lists.
 The dashboard recognizes those response shapes automatically. Group search uses
