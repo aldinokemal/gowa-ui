@@ -1,6 +1,8 @@
 import { create } from 'zustand'
 import { backoffDelay } from '@/lib/backoff'
 import { emitWsEvent, type WsEvent } from '@/lib/events'
+import { scopedQueryKey } from '@/lib/private-query'
+import { queryClient } from '@/lib/query-client'
 import { b64encode, refusesInsecureCredentials, toWebSocketUrl } from '@/lib/url'
 import { hasBasicCredentials, useConnection } from '@/stores/connection'
 import { useDeviceStore } from '@/stores/device'
@@ -73,6 +75,11 @@ class WsClient {
 
     socket.onopen = () => {
       if (socket !== this.socket) return
+      if (this.attempt > 0) {
+        // A server restart can change capabilities without changing the connection URL.
+        const { connectionId } = useConnection.getState()
+        void queryClient.invalidateQueries({ queryKey: scopedQueryKey(['app-info'], connectionId) })
+      }
       this.attempt = 0
       useWsStore.setState({ status: 'connected' })
       this.fetchDevices()

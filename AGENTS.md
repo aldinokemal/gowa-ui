@@ -24,6 +24,11 @@ Use the matching `/app/info` flags for `profile_about`, `group_membership_settin
 outside text statuses. An empty vote array withdraws a vote, so require an explicit
 withdrawal. Confirm the account and chat before deleting history.
 
+Refresh the active connection’s `/app/info` cache after a WebSocket reconnect.
+`GET /devices/{device_id}/status` may include `jid` and `is_business`. Older
+servers can omit both. A false Business flag can mean the account is logged out
+or its metadata is unavailable. Preserve exact poll labels, including spaces.
+
 ## Blast
 
 Show the Blast menu and enable `/blast` only when `/app/info` reports
