@@ -12,7 +12,7 @@ import { useScheduleDraft } from '@/features/send/use-schedule-draft'
 
 export function SendLinkForm() {
   const jid = useRecipientJid()
-  const customPreview = useAppInfo().data?.custom_link_preview
+  const customPreview = useAppInfo().data?.custom_link_preview === true
   const [preview, setPreview] = useState({
     preview_title: '',
     preview_description: '',
@@ -22,16 +22,8 @@ export function SendLinkForm() {
   const [caption, setCaption] = useState('')
   const { draft, patch, reset: resetSchedule } = useScheduleDraft()
 
-  const mutation = useActionMutation(sendLink, {
-    successMessage: (r) => (r.schedule_id ? r.status : 'Link sent'),
-    onSuccess: () => {
-      setLink('')
-      setCaption('')
-      setPreview({ preview_title: '', preview_description: '', preview_thumbnail_url: '' })
-      resetSchedule()
-    },
-  })
-
+  const titleTooLong = customPreview && Array.from(preview.preview_title).length > 512
+  const descriptionTooLong = customPreview && Array.from(preview.preview_description).length > 2048
   const payload = {
     phone: jid,
     link,
@@ -40,9 +32,20 @@ export function SendLinkForm() {
     ...draft,
   }
 
+  const mutation = useActionMutation(sendLink, {
+    successMessage: (r) => (r.schedule_id ? r.status : 'Link sent'),
+    onSuccess: (_result, sent) => {
+      if (JSON.stringify(sent) !== JSON.stringify(payload)) return
+      setLink('')
+      setCaption('')
+      setPreview({ preview_title: '', preview_description: '', preview_thumbnail_url: '' })
+      resetSchedule()
+    },
+  })
+
   const onSubmit = (event: FormEvent) => {
     event.preventDefault()
-    mutation.mutate(payload)
+    if (!titleTooLong && !descriptionTooLong) mutation.mutate(payload)
   }
 
   return (
@@ -77,7 +80,7 @@ export function SendLinkForm() {
               Title
               <Input
                 value={preview.preview_title}
-                maxLength={512}
+                aria-invalid={titleTooLong}
                 onChange={(e) => {
                   setPreview({ ...preview, preview_title: e.target.value })
                 }}
@@ -87,7 +90,7 @@ export function SendLinkForm() {
               Description
               <Input
                 value={preview.preview_description}
-                maxLength={2048}
+                aria-invalid={descriptionTooLong}
                 onChange={(e) => {
                   setPreview({ ...preview, preview_description: e.target.value })
                 }}
@@ -107,11 +110,18 @@ export function SendLinkForm() {
           </div>
         </details>
       )}
+      {(titleTooLong || descriptionTooLong) && (
+        <p role="alert" className="text-destructive text-sm">
+          {titleTooLong
+            ? 'Preview titles allow up to 512 characters.'
+            : 'Preview descriptions allow up to 2048 characters.'}
+        </p>
+      )}
       <ScheduleFields draft={draft} patch={patch} />
       <FormActions
         submitLabel="Send link"
         pending={mutation.isPending}
-        disabled={!jid}
+        disabled={!jid || titleTooLong || descriptionTooLong}
         request={linkRequest(payload)}
       />
       <ResultPanel result={mutation.data} />

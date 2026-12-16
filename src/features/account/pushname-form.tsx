@@ -11,6 +11,7 @@ export function ProfileTextForm({ about = false }: { about?: boolean }) {
   const field = about ? 'About' : 'push name'
   const id = about ? 'profile-about' : 'push-name'
   const [text, setText] = useState('')
+  const tooLong = about && Array.from(text.trim()).length > 139
   const queryClient = useQueryClient()
 
   const mutation = useActionMutation(about ? changeAbout : changePushName, {
@@ -22,7 +23,7 @@ export function ProfileTextForm({ about = false }: { about?: boolean }) {
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault()
-    mutation.mutate(text)
+    if (!tooLong && text.trim()) mutation.mutate(about ? text.trim() : text)
   }
 
   return (
@@ -31,7 +32,8 @@ export function ProfileTextForm({ about = false }: { about?: boolean }) {
         <Label htmlFor={id}>New {field}</Label>
         <Input
           id={id}
-          maxLength={about ? 139 : undefined}
+          aria-invalid={tooLong}
+          aria-describedby={tooLong ? 'about-error' : undefined}
           value={text}
           onChange={(event) => {
             setText(event.target.value)
@@ -39,8 +41,17 @@ export function ProfileTextForm({ about = false }: { about?: boolean }) {
           placeholder={about ? 'Available on weekdays' : 'Your display name'}
           required
         />
+        {tooLong && (
+          <p id="about-error" role="alert" className="text-destructive text-sm">
+            About must be 139 characters or fewer.
+          </p>
+        )}
       </div>
-      <Button type="submit" disabled={mutation.isPending || !text.trim()} className="self-start">
+      <Button
+        type="submit"
+        disabled={mutation.isPending || !text.trim() || tooLong}
+        className="self-start"
+      >
         {mutation.isPending && <Loader2 className="size-4 animate-spin" />}
         Update {field}
       </Button>

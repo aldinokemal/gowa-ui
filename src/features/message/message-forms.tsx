@@ -52,7 +52,12 @@ function MessageActionForm({
       const result = await exec<SendResult | undefined>(submitted.request)
       return result?.schedule_id ? result : { status: submitted.successMessage }
     },
-    { successMessage: (result) => result.status, onSuccess },
+    {
+      successMessage: (result) => result.status,
+      onSuccess: (_result, sent) => {
+        if (onSuccess && JSON.stringify(sent) === JSON.stringify(submission)) onSuccess()
+      },
+    },
   )
 
   const onSubmit = (event: FormEvent) => {
@@ -101,6 +106,21 @@ export function PollVoteForm({ messageId }: MessageActionProps) {
           disabled={withdraw}
         />
       </label>
+      {!withdraw && options.some((option) => option !== option.trim()) && (
+        <div className="flex items-center gap-2 text-sm">
+          Spaces at the start or end count as part of an option.
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setChoices(options.map((option) => option.trim()).join('\n'))
+            }}
+          >
+            Trim spaces
+          </Button>
+        </div>
+      )}
       <label className="flex items-center gap-2 text-sm">
         <input
           type="checkbox"
