@@ -27,6 +27,12 @@ The dashboard talks to gowa from the browser, so the server needs a few cross-or
 - **WebSocket auth** — `/ws?device_id=<id>&authorization=<base64(user:pass)>`. Browsers can't set headers on WebSocket connections, so the credential goes in the query string — use TLS.
 - **Server info** — `GET /app/info` (version, media size limits).
 
+## GOWA v10.6.0
+
+Use gowa-ui 1.19.0 with the signed v0.2.0 worker for [one-to-one video](#one-to-one-video-experimental).
+An older voice-only worker keeps the voice dialer. Video controls require
+`results.video_calls` in `GET /app/info` and WebCodecs support for H.264.
+
 ## GOWA v10.5.0
 
 Select a paired device. gowa-ui 1.18.0 reads the flags in `GET /app/info` and hides controls the server does not support. An older dashboard may lack the controls even after you update the server.
