@@ -117,7 +117,8 @@ without the optional `voip` object. The phone button appears when `/app/info` re
 
 Select a logged-in device and open the dialer in the header, a direct chat,
 or **Channels & Calls → Calls**. Enter the international phone number, choose
-**Call** and allow microphone access. The call bar also lets you answer or
+**Voice** (**Call** on voice-only servers) and allow microphone access.
+The call bar also lets you answer or
 decline a ringing call, mute your microphone and hang up. You can move
 between pages while talking. Switching devices, refreshing the page or
 closing the tab ends your browser call.
@@ -125,6 +126,33 @@ closing the tab ends your browser call.
 The proxy must pass upgrades for both `/ws` and `/call/audio`. Set a trusted
 browser origin if you host the UI separately. Use a direct connection for the
 WhatsApp device because the voice relay uses UDP.
+
+### One-to-one video (experimental)
+
+The dialer offers **Video** when the server advertises `video_calls: true`
+alongside `voice_calls`. Use a browser with H.264 encoding and decoding through
+WebCodecs. If you use a reverse proxy, also forward WebSocket upgrades for
+`/call/video`.
+
+Choose **Video** to place a call or **Answer video** to accept an incoming
+video call. Allow camera and microphone access when prompted. You can
+**Decline** even when the browser cannot handle video. An incoming call
+never opens your camera automatically.
+
+Your preview stays local while the call rings. Once the connection starts,
+the dashboard sends H.264 at 640 × 360 and up to 15 frames per second.
+If the other camera appears upside down, choose **Rotate remote video 180°**
+next to Maximize. This changes only your view for the current call. Select it
+again to return to the orientation sent by the other device.
+
+Use **Maximize video** in the upper-right corner or double-click the remote
+video to fill the screen. Choose **Restore video** or press Escape to return.
+The call controls and your preview stay visible. If browser fullscreen is
+unavailable, the call fills the dashboard window instead.
+
+**Turn camera off** pauses the picture while audio continues. Use **Mute**
+to silence the microphone separately. **End call** releases both tracks.
+Recording on a video call saves audio only.
 
 ### Playback and recording
 

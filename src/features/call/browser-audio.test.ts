@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useConnection } from '@/stores/connection'
-import { audioUrl } from './browser-audio'
+import { BrowserAudio, callSocketUrl } from './browser-audio'
 import processor from './pcm-worklet.js?raw'
 
 describe('browser voice transport', () => {
@@ -15,7 +15,7 @@ describe('browser voice transport', () => {
       username: 'desk',
       password: 'p:ass',
     })
-    const url = new URL(audioUrl('a + b', 'call/1+'))
+    const url = new URL(callSocketUrl('audio', 'a + b', 'call/1+'))
     expect(url.protocol).toBe('wss:')
     expect(url.pathname).toBe('/gowa/call/audio')
     expect(url.searchParams.get('device_id')).toBe('a + b')
@@ -23,7 +23,75 @@ describe('browser voice transport', () => {
     expect(url.searchParams.get('authorization')).toBe(btoa('desk:p:ass'))
     expect(url.searchParams.has('audio_token')).toBe(false)
     useConnection.setState({ baseUrl: 'http://remote.example', allowInsecureHttp: true })
-    expect(() => audioUrl('desk', 'one')).toThrow(/HTTPS/)
+    expect(() => callSocketUrl('audio', 'desk', 'one')).toThrow(/HTTPS/)
+  })
+
+  it.each([false, true])(
+    'releases late permission grants on device change (video %s)',
+    async (video) => {
+      useConnection.setState({ baseUrl: 'https://server.example' })
+      vi.stubGlobal('window', { isSecureContext: true, clearTimeout })
+      vi.stubGlobal(
+        'AudioContext',
+        class {
+          sampleRate = 16000
+          audioWorklet = { addModule: async () => {} }
+          async resume() {}
+          async close() {}
+        },
+      )
+      const audio = new BrowserAudio()
+      const microphone = { stop: vi.fn() }
+      const camera = { stop: vi.fn() }
+      const getUserMedia = vi.fn(async () => {
+        audio.close()
+        return { getTracks: () => (video ? [microphone, camera] : [microphone]) }
+      })
+      vi.stubGlobal('navigator', { mediaDevices: { getUserMedia } })
+      const constraint = video ? { width: { ideal: 640 } } : undefined
+      await expect(audio.prepare(constraint)).rejects.toThrow(/cancelled/)
+      expect(getUserMedia).toHaveBeenCalledWith({
+        audio: expect.objectContaining({ channelCount: 1 }),
+        video: constraint,
+      })
+      expect(microphone.stop).toHaveBeenCalledOnce()
+      expect(camera.stop).toHaveBeenCalledTimes(video ? 1 : 0)
+    },
+  )
+
+  it('rejects a microphone that ended while waiting for the server', async () => {
+    useConnection.setState({ baseUrl: 'https://server.example' })
+    vi.stubGlobal('window', { isSecureContext: true, clearTimeout })
+    const mic = { readyState: 'live', stop: vi.fn() }
+    const stream = { getTracks: () => [mic], getAudioTracks: () => [mic], getVideoTracks: () => [] }
+    vi.stubGlobal('navigator', { mediaDevices: { getUserMedia: async () => stream } })
+    vi.stubGlobal(
+      'AudioContext',
+      class {
+        sampleRate = 16000
+        audioWorklet = { addModule: async () => {} }
+        async resume() {}
+        async close() {}
+        createMediaStreamSource() {
+          return { connect: vi.fn() }
+        }
+      },
+    )
+    vi.stubGlobal(
+      'AudioWorkletNode',
+      class {
+        port = { close: vi.fn() }
+        disconnect() {}
+      },
+    )
+    const audio = new BrowserAudio()
+    await audio.prepare()
+    mic.readyState = 'ended'
+    expect(() => audio.connect('desk', 'one', 'token', vi.fn())).toThrow(/Microphone/)
+    audio.close()
+    const expired = new BrowserAudio()
+    await expect(expired.prepare()).rejects.toThrow(/Microphone/)
+    expired.close()
   })
 
   it('packetizes 16 kHz mic samples, plays only peer audio and drops stale frames', () => {

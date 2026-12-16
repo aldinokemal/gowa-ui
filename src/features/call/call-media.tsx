@@ -140,7 +140,7 @@ export function CallMedia({ device, connectionId, call, token, refresh }: Props)
             }
           >
             <Circle className="size-3 fill-current text-red-500" />
-            {call.recording ? 'Stop recording' : 'Record'}
+            {call.recording ? 'Stop recording' : call.video ? 'Record audio' : 'Record'}
           </Button>
         )
       )}
@@ -153,7 +153,11 @@ export function CallMedia({ device, connectionId, call, token, refresh }: Props)
         >
           <DialogContent showCloseButton={!busy}>
             <DialogHeader>
-              <DialogTitle>{prompt.title}</DialogTitle>
+              <DialogTitle>
+                {call.video && dialog === 'start_recording'
+                  ? 'Record audio from both sides?'
+                  : prompt.title}
+              </DialogTitle>
               <DialogDescription>{prompt.description}</DialogDescription>
             </DialogHeader>
             {dialog === 'play' && (

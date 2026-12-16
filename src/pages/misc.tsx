@@ -25,12 +25,15 @@ const voiceStatus = {
 function VoiceControls() {
   const { data, refetch } = useAppInfo()
   const plugin = data?.voip
-  if (!plugin) return <CallButton label="New voice call" />
+  const label = data?.video_calls ? 'New call' : 'New voice call'
+  if (!plugin) return <CallButton label={label} />
   return (
     <div className="flex w-full flex-wrap items-center gap-3">
-      <CallButton label="New voice call" />
+      <CallButton label={label} />
       <span className="text-muted-foreground text-sm" role="status">
-        {voiceStatus[plugin.state] ?? voiceStatus.unavailable}
+        {plugin.available && data.video_calls
+          ? 'Voice and experimental video calls available'
+          : (voiceStatus[plugin.state] ?? voiceStatus.unavailable)}
         {plugin.available && plugin.version && ` · v${plugin.version}`}
       </span>
       {plugin.enabled &&

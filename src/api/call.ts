@@ -16,6 +16,8 @@ export function rejectCall({
 export interface VoiceStatus {
   call_id?: string
   peer_jid?: string
+  video?: boolean
+  received_video_frames?: number
   playing?: boolean
   recording?: boolean
   recording_ready?: boolean
@@ -23,31 +25,61 @@ export interface VoiceStatus {
   state: 'idle' | 'calling' | 'ringing' | 'connecting' | 'active' | 'ended'
 }
 
-type AudioGrant = VoiceStatus & { audio_token?: string; media_token?: string }
+type CallGrant = VoiceStatus & { audio_token?: string; media_token?: string; video_token?: string }
+
+// Only the initiating browser may use a grant. Never put tokens into React Query.
+export function callStatus({
+  audio_token: _audio,
+  media_token: _media,
+  video_token: _video,
+  ...status
+}: CallGrant): VoiceStatus {
+  return status
+}
 
 function scope(deviceId: string) {
   return { headers: { 'X-Device-Id': encodeURIComponent(deviceId) } }
 }
 
 export function voiceStatus(deviceId: string) {
-  return results<VoiceStatus>(http.get('/call/status', scope(deviceId)))
+  return results<VoiceStatus>(http.get('/call/status', scope(deviceId))).then(callStatus)
 }
 
-export function startVoiceCall(deviceId: string, target: string, mediaControl = false) {
-  return results<AudioGrant>(
+export function startVoiceCall(
+  deviceId: string,
+  target: string,
+  mediaControl = false,
+  video = false,
+) {
+  return results<CallGrant>(
     http.post(
       '/call/start',
-      { target, browser_audio: true, media_control: mediaControl || undefined },
+      {
+        target,
+        browser_audio: true,
+        media_control: mediaControl || undefined,
+        video: video || undefined,
+      },
       scope(deviceId),
     ),
   )
 }
 
-export function answerVoiceCall(deviceId: string, callId: string, mediaControl = false) {
-  return results<AudioGrant>(
+export function answerVoiceCall(
+  deviceId: string,
+  callId: string,
+  mediaControl = false,
+  video = false,
+) {
+  return results<CallGrant>(
     http.post(
       '/call/answer',
-      { call_id: callId, browser_audio: true, media_control: mediaControl || undefined },
+      {
+        call_id: callId,
+        browser_audio: true,
+        media_control: mediaControl || undefined,
+        video: video || undefined,
+      },
       scope(deviceId),
     ),
   )
