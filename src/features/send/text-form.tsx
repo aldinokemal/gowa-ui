@@ -94,9 +94,9 @@ export function SendTextForm() {
           <label className="flex h-8 items-center gap-2 text-sm">
             <Switch
               checked={!!colors}
-              onCheckedChange={(enabled) =>
+              onCheckedChange={(enabled) => {
                 setColors(enabled ? { background_color: '#146c52', text_color: '#ffffff' } : null)
-              }
+              }}
             />
             Custom colors
           </label>
@@ -107,7 +107,9 @@ export function SendTextForm() {
                 <Input
                   type="color"
                   value={colors.background_color}
-                  onChange={(e) => setColors({ ...colors, background_color: e.target.value })}
+                  onChange={(e) => {
+                    setColors({ ...colors, background_color: e.target.value })
+                  }}
                 />
               </label>
               <label className="grid gap-1 text-sm">
@@ -115,7 +117,9 @@ export function SendTextForm() {
                 <Input
                   type="color"
                   value={colors.text_color}
-                  onChange={(e) => setColors({ ...colors, text_color: e.target.value })}
+                  onChange={(e) => {
+                    setColors({ ...colors, text_color: e.target.value })
+                  }}
                 />
               </label>
             </>
@@ -124,7 +128,9 @@ export function SendTextForm() {
             Font
             <select
               value={font}
-              onChange={(e) => setFont(e.target.value)}
+              onChange={(e) => {
+                setFont(e.target.value)
+              }}
               className="bg-background h-8 rounded-lg border px-2"
             >
               <option value="">WhatsApp default</option>

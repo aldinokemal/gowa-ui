@@ -94,7 +94,9 @@ export function PollVoteForm({ messageId }: MessageActionProps) {
         Exact option names, one per line
         <Textarea
           value={choices}
-          onChange={(event) => setChoices(event.target.value)}
+          onChange={(event) => {
+            setChoices(event.target.value)
+          }}
           required={!withdraw}
           disabled={withdraw}
         />
@@ -103,7 +105,9 @@ export function PollVoteForm({ messageId }: MessageActionProps) {
         <input
           type="checkbox"
           checked={withdraw}
-          onChange={(event) => setWithdraw(event.target.checked)}
+          onChange={(event) => {
+            setWithdraw(event.target.checked)
+          }}
         />
         Withdraw my vote
       </label>

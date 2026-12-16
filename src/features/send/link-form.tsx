@@ -78,7 +78,9 @@ export function SendLinkForm() {
               <Input
                 value={preview.preview_title}
                 maxLength={512}
-                onChange={(e) => setPreview({ ...preview, preview_title: e.target.value })}
+                onChange={(e) => {
+                  setPreview({ ...preview, preview_title: e.target.value })
+                }}
               />
             </label>
             <label className="grid gap-1">
@@ -86,7 +88,9 @@ export function SendLinkForm() {
               <Input
                 value={preview.preview_description}
                 maxLength={2048}
-                onChange={(e) => setPreview({ ...preview, preview_description: e.target.value })}
+                onChange={(e) => {
+                  setPreview({ ...preview, preview_description: e.target.value })
+                }}
               />
             </label>
             <label className="grid gap-1">
@@ -95,7 +99,9 @@ export function SendLinkForm() {
                 type="url"
                 placeholder="https://example.com/image.jpg"
                 value={preview.preview_thumbnail_url}
-                onChange={(e) => setPreview({ ...preview, preview_thumbnail_url: e.target.value })}
+                onChange={(e) => {
+                  setPreview({ ...preview, preview_thumbnail_url: e.target.value })
+                }}
               />
             </label>
           </div>

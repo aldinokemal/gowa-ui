@@ -33,7 +33,9 @@ export function ProfileTextForm({ about = false }: { about?: boolean }) {
           id={id}
           maxLength={about ? 139 : undefined}
           value={text}
-          onChange={(event) => setText(event.target.value)}
+          onChange={(event) => {
+            setText(event.target.value)
+          }}
           placeholder={about ? 'Available on weekdays' : 'Your display name'}
           required
         />

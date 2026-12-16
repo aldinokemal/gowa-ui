@@ -32,7 +32,7 @@ export function ChatControls({
 }) {
   const canDelete =
     useAppInfo().data?.delete_chat &&
-    /^([1-9][0-9]{0,14}@s\.whatsapp\.net|[0-9]+@lid|[0-9]+(-[0-9]+)?@g\.us)$/.test(chat.jid)
+    /^([1-9][0-9]{0,14}@s\.whatsapp\.net|[0-9]+@lid|[0-9]+@g\.us|[0-9]+-[0-9]+@g\.us)$/.test(chat.jid)
   const queryClient = useQueryClient()
 
   const run = async (label: string, action: () => Promise<unknown>) => {
