@@ -3,6 +3,9 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Archive, MoreVertical, Pin, Timer, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { archiveChat, deleteChat, pinChat, setDisappearing, type ChatInfo } from '@/api/chat'
+import { deviceStatus } from '@/api/devices'
+import { pairedAccount } from '@/features/chat/device-scope'
+import { useDeviceStore } from '@/stores/device'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -32,12 +35,24 @@ export function ChatControls({
 }) {
   const canDelete =
     useAppInfo().data?.delete_chat &&
-    /^([1-9][0-9]{0,14}@s\.whatsapp\.net|[0-9]+@lid|[0-9]+@g\.us|[0-9]+-[0-9]+@g\.us)$/.test(chat.jid)
+    /^([1-9][0-9]{0,14}@s\.whatsapp\.net|[0-9]+@lid|[0-9]+@g\.us|[0-9]+-[0-9]+@g\.us)$/.test(
+      chat.jid,
+    )
   const queryClient = useQueryClient()
+
+  const currentAccount = async () => {
+    const account = pairedAccount(deviceId, await deviceStatus(deviceId))
+    if (!account || useDeviceStore.getState().selectedDeviceId !== deviceId) {
+      throw new Error(
+        'Unable to confirm the connected account. Select a paired device and try again.',
+      )
+    }
+    return account
+  }
 
   const run = async (label: string, action: () => Promise<unknown>) => {
     try {
-      await action()
+      if ((await action()) === false) return
       toast.success(label)
       void queryClient.invalidateQueries({ queryKey: ['chats'] })
     } catch (error) {
@@ -89,19 +104,25 @@ export function ChatControls({
             <DropdownMenuSeparator />
             <DropdownMenuItem
               variant="destructive"
-              onClick={() => {
-                if (
-                  !window.confirm(
-                    `Delete ${chat.jid} for ${deviceId} on linked devices and remove its local history? Other participants keep their messages.`,
+              onClick={() =>
+                run('Chat deleted', async () => {
+                  const account = await currentAccount()
+                  if (
+                    !window.confirm(
+                      `Delete chat ${chat.jid} for account ${account} (device ${deviceId}) on linked devices and remove its local history? Other participants keep their messages.`,
+                    )
                   )
-                )
-                  return
-                void run('Chat deleted', async () => {
+                    return false
+
+                  if ((await currentAccount()) !== account) {
+                    throw new Error('The paired account changed. Review the chat and try again.')
+                  }
                   await deleteChat(chat.jid, deviceId)
                   onDeleted()
                   queryClient.removeQueries({ queryKey: ['chat-messages', deviceId, chat.jid] })
+                  return true
                 })
-              }}
+              }
             >
               <Trash2 className="size-4" /> Delete chat
             </DropdownMenuItem>

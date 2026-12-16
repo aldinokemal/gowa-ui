@@ -1,4 +1,5 @@
 import type { ChatInfo } from '@/api/chat'
+import type { DeviceStatus } from '@/api/types'
 
 export interface ChatListFilters {
   search: string
@@ -48,4 +49,10 @@ export function selectedChatForDevice(
   deviceId: string | null,
 ): ChatInfo | null {
   return selection?.deviceId === deviceId ? selection.chat : null
+}
+
+/** Slot names can outlive the account paired to them. */
+export function pairedAccount(deviceId: string, status: DeviceStatus | undefined) {
+  if (status?.device_id !== deviceId || !status.is_connected || !status.is_logged_in) return null
+  return status.jid?.trim() || null
 }
