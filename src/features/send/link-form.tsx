@@ -1,3 +1,4 @@
+import { useAppInfo } from '@/hooks/use-app-info'
 import { useState, type FormEvent } from 'react'
 import { linkRequest, sendLink } from '@/api/send'
 import { FormActions } from '@/components/shared/curl-dialog'
@@ -11,6 +12,12 @@ import { useScheduleDraft } from '@/features/send/use-schedule-draft'
 
 export function SendLinkForm() {
   const jid = useRecipientJid()
+  const customPreview = useAppInfo().data?.custom_link_preview
+  const [preview, setPreview] = useState({
+    preview_title: '',
+    preview_description: '',
+    preview_thumbnail_url: '',
+  })
   const [link, setLink] = useState('')
   const [caption, setCaption] = useState('')
   const { draft, patch, reset: resetSchedule } = useScheduleDraft()
@@ -20,6 +27,7 @@ export function SendLinkForm() {
     onSuccess: () => {
       setLink('')
       setCaption('')
+      setPreview({ preview_title: '', preview_description: '', preview_thumbnail_url: '' })
       resetSchedule()
     },
   })
@@ -28,6 +36,7 @@ export function SendLinkForm() {
     phone: jid,
     link,
     caption,
+    ...(customPreview && preview),
     ...draft,
   }
 
@@ -52,10 +61,46 @@ export function SendLinkForm() {
         <Label htmlFor="link-caption">Caption</Label>
         <Input
           id="link-caption"
+          required
           value={caption}
           onChange={(event) => setCaption(event.target.value)}
         />
       </div>
+      {customPreview && (
+        <details className="text-sm">
+          <summary className="cursor-pointer font-medium">Custom preview</summary>
+          <p className="text-muted-foreground my-2">
+            Leave all fields blank for the automatic preview. Entering any field replaces it.
+          </p>
+          <div className="grid gap-3">
+            <label className="grid gap-1">
+              Title
+              <Input
+                value={preview.preview_title}
+                maxLength={512}
+                onChange={(e) => setPreview({ ...preview, preview_title: e.target.value })}
+              />
+            </label>
+            <label className="grid gap-1">
+              Description
+              <Input
+                value={preview.preview_description}
+                maxLength={2048}
+                onChange={(e) => setPreview({ ...preview, preview_description: e.target.value })}
+              />
+            </label>
+            <label className="grid gap-1">
+              Thumbnail URL
+              <Input
+                type="url"
+                placeholder="https://example.com/image.jpg"
+                value={preview.preview_thumbnail_url}
+                onChange={(e) => setPreview({ ...preview, preview_thumbnail_url: e.target.value })}
+              />
+            </label>
+          </div>
+        </details>
+      )}
       <ScheduleFields draft={draft} patch={patch} />
       <FormActions
         submitLabel="Send link"

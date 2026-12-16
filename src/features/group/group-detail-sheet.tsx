@@ -1,3 +1,4 @@
+import { useAppInfo } from '@/hooks/use-app-info'
 import { requireDeviceId } from '@/lib/connection-guard'
 import { Separator } from '@/components/ui/separator'
 import {
@@ -18,7 +19,9 @@ import { SetLockedForm } from '@/features/group/set-locked-form'
 import { SetNameForm } from '@/features/group/set-name-form'
 import { SetPhotoForm } from '@/features/group/set-photo-form'
 import { SetTopicForm } from '@/features/group/set-topic-form'
-import { getGroupInfo, type MyGroup } from '@/api/group'
+import { getGroupInfo, setGroupMembership, type MyGroup } from '@/api/group'
+import { useActionMutation } from '@/hooks/use-action-mutation'
+import { Switch } from '@/components/ui/switch'
 import { useSelectedDevice } from '@/hooks/use-device-guard'
 import { usePrivateQuery } from '@/lib/private-query'
 import { toApiError } from '@/lib/api-error'
@@ -39,6 +42,7 @@ export function GroupDetailSheet({
   group: MyGroup | null
   onOpenChange: (open: boolean) => void
 }) {
+  const membershipSettings = useAppInfo().data?.group_membership_settings
   const groupJid = group?.jid ?? ''
   const device = useSelectedDevice()
   const info = usePrivateQuery({
@@ -46,6 +50,12 @@ export function GroupDetailSheet({
     queryFn: () => getGroupInfo(groupJid, requireDeviceId(device)),
     enabled: !!device && !!groupJid,
   })
+
+  const membership = useActionMutation(
+    (setting: Parameters<typeof setGroupMembership>[1]) =>
+      setGroupMembership(groupJid, setting, requireDeviceId(device)),
+    { successMessage: 'Group permissions updated', onSuccess: () => void info.refetch() },
+  )
 
   return (
     <Sheet open={!!group} onOpenChange={onOpenChange}>
@@ -130,6 +140,32 @@ export function GroupDetailSheet({
                               groupJid={groupJid}
                               initialLocked={info.data.is_locked}
                             />
+                            {membershipSettings && (
+                              <>
+                                <label className="flex items-center gap-2 text-sm">
+                                  <Switch
+                                    checked={info.data.member_add_mode === 'admin_add'}
+                                    disabled={membership.isPending || info.isFetching}
+                                    onCheckedChange={(admins) =>
+                                      membership.mutate({
+                                        member_add_mode: admins ? 'admin_add' : 'all_member_add',
+                                      })
+                                    }
+                                  />
+                                  Only admins can add members
+                                </label>
+                                <label className="flex items-center gap-2 text-sm">
+                                  <Switch
+                                    checked={!!info.data.is_join_approval_required}
+                                    disabled={membership.isPending || info.isFetching}
+                                    onCheckedChange={(join_approval) =>
+                                      membership.mutate({ join_approval })
+                                    }
+                                  />
+                                  Require admin approval to join
+                                </label>
+                              </>
+                            )}
                           </div>
                         </SettingsSection>
                       </>

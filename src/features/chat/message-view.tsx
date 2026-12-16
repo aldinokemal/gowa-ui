@@ -101,7 +101,15 @@ function MessageBubble({
   )
 }
 
-export function MessageView({ chat, deviceId }: { chat: ChatInfo; deviceId: string }) {
+export function MessageView({
+  chat,
+  deviceId,
+  onDeleted,
+}: {
+  chat: ChatInfo
+  deviceId: string
+  onDeleted: () => void
+}) {
   const queryClient = useQueryClient()
   const connectionId = useConnection((state) => state.connectionId)
   const messageList = useRef<HTMLDivElement>(null)
@@ -193,7 +201,7 @@ export function MessageView({ chat, deviceId }: { chat: ChatInfo; deviceId: stri
         </div>
         <div className="flex items-center gap-1">
           <CallButton target={resolvedChat.jid} />
-          <ChatControls chat={resolvedChat} />
+          <ChatControls chat={resolvedChat} deviceId={deviceId} onDeleted={onDeleted} />
         </div>
       </div>
 

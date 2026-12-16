@@ -17,6 +17,13 @@ cache scoping or build and verification commands change.
 - Match the existing React, Tailwind, and component conventions. Keep generated
   `dist/` output out of source edits unless the release process explicitly needs it.
 
+## Account and messaging actions
+
+Use the matching `/app/info` flags for `profile_about`, `group_membership_settings`,
+`poll_vote`, `delete_chat`, `status_styling` and `custom_link_preview`. Omit styling
+outside text statuses. An empty vote array withdraws a vote, so require an explicit
+withdrawal. Confirm the account and chat before deleting history.
+
 ## Blast
 
 Show the Blast menu and enable `/blast` only when `/app/info` reports

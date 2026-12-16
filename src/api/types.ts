@@ -42,6 +42,12 @@ export interface AppInfo {
   /** Absent on servers that predate the scheduler, so the UI hides it there. */
   scheduled_sends?: boolean
   blast_sends?: boolean
+  profile_about?: boolean
+  group_membership_settings?: boolean
+  poll_vote?: boolean
+  delete_chat?: boolean
+  status_styling?: boolean
+  custom_link_preview?: boolean
   /** v10: devices accept their own proxy. v9 silently drops proxy_url. */
   device_proxy?: boolean
   /** v10: device webhooks accept custom headers and several comma-separated URLs. */
@@ -80,6 +86,9 @@ export interface PairCode {
 
 export interface DeviceStatus {
   device_id: string
+  jid?: string
+  /** False can also mean the account has no Business metadata or is logged out. */
+  is_business?: boolean
   is_connected: boolean
   is_logged_in: boolean
 }

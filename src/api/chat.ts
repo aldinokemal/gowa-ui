@@ -73,6 +73,14 @@ export function getChatMessages(chatJid: string, params: ChatMessagesParams, dev
   )
 }
 
+export function deleteChat(chatJid: string, deviceId: string) {
+  return results(
+    http.post(`/chat/${enc(chatJid)}/delete`, undefined, {
+      headers: { 'X-Device-Id': enc(deviceId) },
+    }),
+  )
+}
+
 export function pinChat(chatJid: string, pinned: boolean) {
   return results(http.post(`/chat/${enc(chatJid)}/pin`, { pinned }))
 }

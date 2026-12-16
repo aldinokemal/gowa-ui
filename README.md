@@ -27,6 +27,26 @@ The dashboard talks to gowa from the browser, so the server needs a few cross-or
 - **WebSocket auth** — `/ws?device_id=<id>&authorization=<base64(user:pass)>`. Browsers can't set headers on WebSocket connections, so the credential goes in the query string — use TLS.
 - **Server info** — `GET /app/info` (version, media size limits).
 
+## GOWA v10.5.0
+
+Select a paired device. gowa-ui 1.18.0 reads the flags in `GET /app/info` and hides controls the server does not support. An older dashboard may lack the controls even after you update the server.
+
+| Task | Where to find it | Required flag |
+| --- | --- | --- |
+| Edit profile text | **Account → My profile → Change About** | `profile_about` |
+| Vote or withdraw | **Messaging → Act on a message → Vote in poll** | `poll_vote` |
+| Delete a conversation | **Chats → Chat actions → Delete chat** | `delete_chat` |
+| Restrict who adds members | **Groups → Settings → Permissions → Only admins can add members** | `group_membership_settings` |
+| Approve new members | **Groups → Settings → Permissions → Require admin approval to join** | `group_membership_settings` |
+| Choose colors and font | **Messaging → Status → Compose → Text → Status style** | `status_styling` |
+| Set a title, description or thumbnail | **Messaging → Compose → Link → Custom preview** | `custom_link_preview` |
+
+For a poll, select the original chat, paste the poll creation message ID and enter one exact option name per line. Choose **Withdraw my vote** to clear your selection. For a custom preview, leave all three fields blank to use automatic page metadata. Provide a caption in either mode.
+
+Group permission switches take effect individually. Only group admins can change them. Before confirming **Delete chat**, check the device ID and chat JID. Deletion affects the account's linked devices and local history. Downloaded files, call logs, schedules and the other participants' copies remain.
+
+The REST response from `GET /devices/{device_id}/status` also includes `results.is_business`. A true value indicates Business metadata on a logged-in account. False may mean the account is logged out or metadata is missing. The dashboard does not display an account-type badge.
+
 ## Blast
 
 gowa-ui 1.17.0 adds CSV Blast for GOWA 10.3.0. The dashboard shows Blast

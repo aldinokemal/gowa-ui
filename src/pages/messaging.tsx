@@ -1,3 +1,4 @@
+import { useAppInfo } from '@/hooks/use-app-info'
 import { useState, type ComponentType, type ReactNode } from 'react'
 import {
   BarChart3,
@@ -52,6 +53,7 @@ import {
   DeleteForm,
   ForwardForm,
   PlayedForm,
+  PollVoteForm,
   ReactForm,
   ReadForm,
   RevokeForm,
@@ -183,8 +185,13 @@ function ComposePanel() {
   )
 }
 
-const actions = [
+const messageActions = [
   { value: 'react', label: 'React', render: (id: string) => <ReactForm messageId={id} /> },
+  {
+    value: 'poll_vote',
+    label: 'Vote in poll',
+    render: (id: string) => <PollVoteForm key={id} messageId={id} />,
+  },
   { value: 'update', label: 'Edit text', render: (id: string) => <UpdateForm messageId={id} /> },
   { value: 'read', label: 'Mark as read', render: (id: string) => <ReadForm messageId={id} /> },
   {
@@ -207,6 +214,8 @@ const actions = [
 ]
 
 function ActPanel() {
+  const canVote = useAppInfo().data?.poll_vote
+  const actions = messageActions.filter((item) => item.value !== 'poll_vote' || canVote)
   const [messageId, setMessageId] = useState('')
   const [action, setAction] = useState('react')
   const active = actions.find((item) => item.value === action) ?? actions[0]
@@ -227,7 +236,7 @@ function ActPanel() {
           </div>
           <div className="flex flex-col gap-2">
             <Label>Action</Label>
-            <Select value={action} onValueChange={setAction}>
+            <Select value={active.value} onValueChange={setAction}>
               <SelectTrigger>
                 <SelectValue />
               </SelectTrigger>

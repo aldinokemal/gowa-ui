@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { forwardRequest } from '@/api/message'
+import { forwardRequest, pollVoteRequest } from '@/api/message'
 import { formFields, type ApiRequest } from '@/api/request'
-import { imageRequest, textRequest, videoRequest, type MediaQuality } from '@/api/send'
+import { imageRequest, linkRequest, textRequest, videoRequest, type MediaQuality } from '@/api/send'
 
 type QualityInput = {
   quality?: MediaQuality
@@ -97,5 +97,29 @@ describe('allow_reshare', () => {
         allow_reshare: true,
       })
     }
+  })
+})
+
+it('preserves status style, custom preview fields and an explicit vote withdrawal', () => {
+  const status = {
+    phone: 'status@broadcast',
+    message: 'Hello',
+    background_color: '#000000',
+    text_color: '#ffffff',
+    font: 'system',
+  }
+  expect(textRequest(status).json).toEqual(status)
+  const link = {
+    phone: '123',
+    caption: 'See',
+    link: 'https://example.com',
+    preview_title: 'Offer',
+    preview_thumbnail_url: 'https://example.com/image.png',
+  }
+  expect(linkRequest(link).json).toEqual(link)
+  expect(pollVoteRequest('a/b', { phone: '123', options: [] })).toEqual({
+    method: 'POST',
+    path: '/message/a%2Fb/poll-vote',
+    json: { phone: '123', options: [] },
   })
 })

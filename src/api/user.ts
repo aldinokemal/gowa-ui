@@ -106,6 +106,10 @@ export async function changeAvatar(file: File): Promise<void> {
   await http.post('/user/avatar', data)
 }
 
+export async function changeAbout(about: string): Promise<void> {
+  await http.post('/user/about', { about })
+}
+
 export async function changePushName(push_name: string): Promise<void> {
   await http.post('/user/pushname', { push_name })
 }

@@ -1,7 +1,8 @@
+import { useAppInfo } from '@/hooks/use-app-info'
 import { useQueryClient } from '@tanstack/react-query'
-import { Archive, MoreVertical, Pin, Timer } from 'lucide-react'
+import { Archive, MoreVertical, Pin, Timer, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
-import { archiveChat, pinChat, setDisappearing, type ChatInfo } from '@/api/chat'
+import { archiveChat, deleteChat, pinChat, setDisappearing, type ChatInfo } from '@/api/chat'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -20,7 +21,18 @@ const DISAPPEARING_OPTIONS: { label: string; seconds: number }[] = [
   { label: '90 days', seconds: 7_776_000 },
 ]
 
-export function ChatControls({ chat }: { chat: ChatInfo }) {
+export function ChatControls({
+  chat,
+  deviceId,
+  onDeleted,
+}: {
+  chat: ChatInfo
+  deviceId: string
+  onDeleted: () => void
+}) {
+  const canDelete =
+    useAppInfo().data?.delete_chat &&
+    /^([1-9][0-9]{0,14}@s\.whatsapp\.net|[0-9]+@lid|[0-9]+(-[0-9]+)?@g\.us)$/.test(chat.jid)
   const queryClient = useQueryClient()
 
   const run = async (label: string, action: () => Promise<unknown>) => {
@@ -72,6 +84,29 @@ export function ChatControls({ chat }: { chat: ChatInfo }) {
             {option.label}
           </DropdownMenuItem>
         ))}
+        {canDelete && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              variant="destructive"
+              onClick={() => {
+                if (
+                  !window.confirm(
+                    `Delete ${chat.jid} for ${deviceId} on linked devices and remove its local history? Other participants keep their messages.`,
+                  )
+                )
+                  return
+                void run('Chat deleted', async () => {
+                  await deleteChat(chat.jid, deviceId)
+                  onDeleted()
+                  queryClient.removeQueries({ queryKey: ['chat-messages', deviceId, chat.jid] })
+                })
+              }}
+            >
+              <Trash2 className="size-4" /> Delete chat
+            </DropdownMenuItem>
+          </>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   )

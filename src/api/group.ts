@@ -326,6 +326,23 @@ export function setGroupLocked(payload: {
   return envelope(http.post('/group/locked', payload))
 }
 
+export function setGroupMembership(
+  group_id: string,
+  setting: { member_add_mode: 'admin_add' | 'all_member_add' } | { join_approval: boolean },
+  deviceId: string,
+) {
+  const path = 'join_approval' in setting ? '/group/join-approval' : '/group/member-add-mode'
+  return envelope(
+    http.post(
+      path,
+      { group_id, ...setting },
+      {
+        headers: { 'X-Device-Id': encodeURIComponent(deviceId) },
+      },
+    ),
+  )
+}
+
 export function setGroupAnnounce(payload: {
   group_id: string
   announce: boolean

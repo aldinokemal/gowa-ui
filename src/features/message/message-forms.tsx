@@ -3,6 +3,7 @@ import {
   deleteRequest,
   forwardRequest,
   playedRequest,
+  pollVoteRequest,
   reactRequest,
   readRequest,
   revokeRequest,
@@ -72,6 +73,43 @@ function MessageActionForm({
         />
       )}
     </form>
+  )
+}
+
+export function PollVoteForm({ messageId }: MessageActionProps) {
+  const [choices, setChoices] = useState('')
+  const [withdraw, setWithdraw] = useState(false)
+  const options = choices.split('\n').filter((option) => option.trim())
+  return (
+    <MessageActionForm
+      messageId={messageId}
+      submitLabel={withdraw ? 'Withdraw vote' : 'Vote'}
+      successMessage={withdraw ? 'Vote withdrawn' : 'Vote sent'}
+      extraValid={withdraw || options.length > 0}
+      request={(id, phone) => pollVoteRequest(id, { phone, options: withdraw ? [] : options })}
+      onSuccess={() => {
+        setChoices('')
+        setWithdraw(false)
+      }}
+    >
+      <label className="grid gap-2 text-sm">
+        Exact option names, one per line
+        <Textarea
+          value={choices}
+          onChange={(event) => setChoices(event.target.value)}
+          required={!withdraw}
+          disabled={withdraw}
+        />
+      </label>
+      <label className="flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          checked={withdraw}
+          onChange={(event) => setWithdraw(event.target.checked)}
+        />
+        Withdraw my vote
+      </label>
+    </MessageActionForm>
   )
 }
 
