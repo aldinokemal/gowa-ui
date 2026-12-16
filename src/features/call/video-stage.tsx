@@ -1,11 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { Maximize, Minimize, RotateCw, Video, VideoOff } from 'lucide-react'
+import { Maximize, Minimize, Video, VideoOff } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import type { BrowserVideo } from './browser-video'
-
-const stageButton =
-  'size-10 cursor-pointer rounded-full bg-black/60 text-white shadow-sm ring-1 ring-white/20 hover:bg-black/85 focus-visible:ring-white [&_svg]:size-5'
 
 interface Props {
   video: BrowserVideo
@@ -19,7 +16,6 @@ export function VideoStage({ video, cameraOn, calling, maximized, onToggleSize }
   const local = useRef<HTMLVideoElement>(null)
   const remote = useRef<HTMLCanvasElement>(null)
   const [picture, setPicture] = useState(false)
-  const [rotated, setRotated] = useState(false)
   useEffect(() => {
     if (local.current && remote.current)
       return video.attach(local.current, remote.current, setPicture)
@@ -36,7 +32,7 @@ export function VideoStage({ video, cameraOn, calling, maximized, onToggleSize }
     >
       <canvas
         ref={remote}
-        className={cn('size-full object-contain', rotated && 'rotate-180')}
+        className="size-full object-contain"
         aria-label="Remote video"
         onDoubleClick={onToggleSize}
         hidden={!picture}
@@ -50,30 +46,17 @@ export function VideoStage({ video, cameraOn, calling, maximized, onToggleSize }
       <div className="absolute top-3 left-3 rounded-full bg-black/60 px-2.5 py-1 text-xs">
         Video · Experimental
       </div>
-      <div className="absolute top-3 right-3 z-10 flex gap-2">
-        <Button
-          type="button"
-          size="icon"
-          aria-label="Rotate remote video 180°"
-          title="Rotate remote video 180°"
-          aria-pressed={rotated}
-          className={cn(stageButton, 'aria-pressed:bg-white aria-pressed:text-zinc-950')}
-          onClick={() => setRotated((value) => !value)}
-        >
-          <RotateCw />
-        </Button>
-        <Button
-          type="button"
-          size="icon"
-          aria-label={sizeLabel}
-          title={sizeLabel}
-          aria-expanded={maximized}
-          className={stageButton}
-          onClick={onToggleSize}
-        >
-          {maximized ? <Minimize /> : <Maximize />}
-        </Button>
-      </div>
+      <Button
+        type="button"
+        size="icon"
+        aria-label={sizeLabel}
+        title={sizeLabel}
+        aria-expanded={maximized}
+        className="absolute top-3 right-3 z-10 size-10 cursor-pointer rounded-full bg-black/60 text-white shadow-sm ring-1 ring-white/20 hover:bg-black/85 focus-visible:ring-white [&_svg]:size-5"
+        onClick={onToggleSize}
+      >
+        {maximized ? <Minimize /> : <Maximize />}
+      </Button>
       <div className="absolute right-3 bottom-3 grid aspect-video w-[24%] max-w-[min(12rem,32dvh)] place-items-center overflow-hidden rounded-lg bg-zinc-800 shadow-lg ring-1 ring-white/30">
         <video
           ref={local}

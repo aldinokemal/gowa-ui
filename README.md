@@ -141,10 +141,8 @@ never opens your camera automatically.
 
 Your preview stays local while the call rings. Once the connection starts,
 the dashboard sends H.264 at 640 × 360 and up to 15 frames per second.
-If the other camera appears upside down, choose **Rotate remote video 180°**
-next to Maximize. This changes only your view for the current call. Select it
-again to return to the orientation sent by the other device.
-
+The dashboard automatically rotates incoming video using the orientation
+reported by the worker. This leaves your preview and outgoing video unchanged.
 Use **Maximize video** in the upper-right corner or double-click the remote
 video to fill the screen. Choose **Restore video** or press Escape to return.
 The call controls and your preview stay visible. If browser fullscreen is
