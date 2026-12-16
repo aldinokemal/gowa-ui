@@ -13,16 +13,16 @@ import { ScheduleFields } from '@/features/send/schedule-fields'
 import { useScheduleDraft } from '@/features/send/use-schedule-draft'
 import { useAllowReshare } from '@/features/send/use-allow-reshare'
 
-const statusFonts: Record<string, CSSProperties> = {
-  system: { fontFamily: 'system-ui' },
-  system_text: { fontFamily: 'system-ui' },
-  fb_script: { fontFamily: '"FB Script", cursive' },
-  system_bold: { fontFamily: 'system-ui', fontWeight: 700 },
-  morningbreeze_regular: { fontFamily: '"Morning Breeze", sans-serif' },
-  calistoga_regular: { fontFamily: 'Calistoga, serif' },
-  exo2_extrabold: { fontFamily: '"Exo 2", sans-serif', fontWeight: 800 },
-  courierprime_bold: { fontFamily: '"Courier Prime", monospace', fontWeight: 700 },
-}
+const statusFonts = new Map<string, CSSProperties>([
+  ['system', { fontFamily: 'system-ui' }],
+  ['system_text', { fontFamily: 'system-ui' }],
+  ['fb_script', { fontFamily: '"FB Script", cursive' }],
+  ['system_bold', { fontFamily: 'system-ui', fontWeight: 700 }],
+  ['morningbreeze_regular', { fontFamily: '"Morning Breeze", sans-serif' }],
+  ['calistoga_regular', { fontFamily: 'Calistoga, serif' }],
+  ['exo2_extrabold', { fontFamily: '"Exo 2", sans-serif', fontWeight: 800 }],
+  ['courierprime_bold', { fontFamily: '"Courier Prime", monospace', fontWeight: 700 }],
+])
 
 export function SendTextForm() {
   const jid = useRecipientJid()
@@ -135,7 +135,7 @@ export function SendTextForm() {
               className="bg-background h-8 rounded-lg border px-2"
             >
               <option value="">WhatsApp default</option>
-              {Object.keys(statusFonts).map((name) => (
+              {Array.from(statusFonts.keys(), (name) => (
                 <option key={name} value={name}>
                   {name
                     .split('_')
@@ -149,7 +149,7 @@ export function SendTextForm() {
             <div
               className="bg-muted w-full rounded-lg p-4 text-center break-words whitespace-pre-wrap"
               style={{
-                ...statusFonts[font],
+                ...statusFonts.get(font),
                 backgroundColor: colors?.background_color,
                 color: colors?.text_color,
               }}
