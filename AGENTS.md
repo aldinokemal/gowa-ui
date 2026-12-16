@@ -87,6 +87,14 @@ Keep `media_token` in memory for the originating device, connection and call.
 Exclude both call tokens from cached status. Use `X-Call-Token` for media
 controls and WAV downloads, and confirm everyone's consent before recording.
 
+## Device Chatwoot config
+
+Offer automatic inbox setup only when `/app/info` reports `chatwoot_auto_create`.
+Then send `auto_create: true` and an optional `inbox_name`, and leave out `inbox_id`.
+The response's `inbox_created` is present only after GOWA contacted Chatwoot: true
+when it created the inbox, false when it reused one. Older servers keep the manual
+inbox ID form.
+
 ## Lists across server versions
 
 Use [list-page.ts](src/lib/list-page.ts) and [use-list-pages.ts](src/hooks/use-list-pages.ts)

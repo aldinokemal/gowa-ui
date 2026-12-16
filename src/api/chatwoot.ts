@@ -15,17 +15,58 @@ export interface ChatwootConfig {
   webhook_secret_set: boolean
   created_at: string
   updated_at: string
+  /** Present only after an automatic setup: true when GOWA created the inbox, false when it reused one. */
+  inbox_created?: boolean
 }
 
 export interface ChatwootConfigPayload {
   chatwoot_url: string
   account_id: number
-  inbox_id: number
+  /** Omitted with auto_create, so GOWA finds or creates the inbox. */
+  inbox_id?: number
+  /** Servers reporting chatwoot_auto_create in /app/info only. */
+  auto_create?: boolean
+  /** Name for a new inbox; omitted uses "WhatsApp <number>". */
+  inbox_name?: string
   /** Required on create; omitted keeps the stored token. */
   api_token?: string
   enabled: boolean
   /** Omitted keeps the stored secret; an empty string removes it. */
   webhook_secret?: string
+}
+
+export interface ChatwootDraft {
+  url: string
+  accountId: string
+  inboxId: string
+  autoCreate: boolean
+  inboxName: string
+  token: string
+  secret: string
+  removeSecret: boolean
+  enabled: boolean
+}
+
+/** The save request for a draft: automatic setup sends no inbox ID, manual setup no inbox name. */
+export function chatwootPayload(draft: ChatwootDraft): ChatwootConfigPayload {
+  const inbox: Pick<ChatwootConfigPayload, 'inbox_id' | 'auto_create' | 'inbox_name'> =
+    draft.autoCreate
+      ? { auto_create: true, inbox_name: draft.inboxName.trim() || undefined }
+      : { inbox_id: Number(draft.inboxId) }
+  return {
+    chatwoot_url: draft.url.trim(),
+    account_id: Number(draft.accountId),
+    ...inbox,
+    api_token: draft.token.trim() || undefined,
+    enabled: draft.enabled,
+    webhook_secret: draft.removeSecret ? '' : draft.secret.trim() || undefined,
+  }
+}
+
+/** The default name GOWA gives a new inbox: the paired number, else the device ID. */
+export function defaultInboxName(device: { id: string; jid?: string }): string {
+  const user = device.jid?.split(/[@:.]/)[0]
+  return `WhatsApp ${user || device.id}`
 }
 
 const path = (deviceId: string) => `/devices/${encodeURIComponent(deviceId)}/chatwoot/config`

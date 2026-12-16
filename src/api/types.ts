@@ -39,6 +39,8 @@ export interface AppInfo {
   max_video_size: number
   max_image_size: number
   chatwoot_enabled: boolean
+  /** Device Chatwoot configs accept auto_create in place of inbox_id. Absent on older servers. */
+  chatwoot_auto_create?: boolean
   /** Absent on servers that predate the scheduler, so the UI hides it there. */
   scheduled_sends?: boolean
   blast_sends?: boolean
