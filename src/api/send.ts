@@ -43,6 +43,9 @@ export function withSchedule<T extends object>(fields: T, source: ScheduleFields
 }
 
 export interface TextPayload extends ScheduleFields {
+  background_color?: string
+  text_color?: string
+  font?: string
   phone: string
   message: string
   reply_message_id?: string
@@ -229,9 +232,12 @@ export function sendContact(payload: ContactPayload): Promise<SendResult> {
 }
 
 export interface LinkPayload extends ScheduleFields {
+  preview_title?: string
+  preview_description?: string
+  preview_thumbnail_url?: string
   phone: string
   link: string
-  caption?: string
+  caption: string
 }
 
 export function linkRequest(payload: LinkPayload): ApiRequest {

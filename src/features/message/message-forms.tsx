@@ -3,6 +3,7 @@ import {
   deleteRequest,
   forwardRequest,
   playedRequest,
+  pollVoteRequest,
   reactRequest,
   readRequest,
   revokeRequest,
@@ -45,16 +46,23 @@ function MessageActionForm({
   onSuccess?: () => void
 }) {
   const jid = useRecipientJid()
+  const submission = { request: request(messageId.trim(), jid), successMessage }
   const mutation = useActionMutation(
-    (vars: { messageId: string; phone: string }) =>
-      // Some actions answer without results; only a scheduled forward carries a schedule.
-      exec<SendResult | undefined>(request(vars.messageId, vars.phone)),
-    { successMessage: (r) => (r?.schedule_id ? r.status : successMessage), onSuccess },
+    async (submitted: typeof submission) => {
+      const result = await exec<SendResult | undefined>(submitted.request)
+      return result?.schedule_id ? result : { status: submitted.successMessage }
+    },
+    {
+      successMessage: (result) => result.status,
+      onSuccess: (_result, sent) => {
+        if (onSuccess && JSON.stringify(sent) === JSON.stringify(submission)) onSuccess()
+      },
+    },
   )
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault()
-    mutation.mutate({ messageId: messageId.trim(), phone: jid })
+    mutation.mutate(submission)
   }
 
   return (
@@ -64,14 +72,66 @@ function MessageActionForm({
         submitLabel={submitLabel}
         pending={mutation.isPending}
         disabled={!messageId.trim() || !jid || !extraValid}
-        request={request(messageId.trim(), jid)}
+        request={submission.request}
       />
-      {mutation.isSuccess && (
-        <ResultPanel
-          result={mutation.data?.schedule_id ? mutation.data : { status: successMessage }}
-        />
-      )}
+      {mutation.isSuccess && <ResultPanel result={mutation.data} />}
     </form>
+  )
+}
+
+export function PollVoteForm({ messageId }: MessageActionProps) {
+  const [choices, setChoices] = useState('')
+  const [withdraw, setWithdraw] = useState(false)
+  const options = choices.split('\n').filter((option) => option.trim())
+  return (
+    <MessageActionForm
+      messageId={messageId}
+      submitLabel={withdraw ? 'Withdraw vote' : 'Vote'}
+      successMessage={withdraw ? 'Vote withdrawn' : 'Vote sent'}
+      extraValid={withdraw || options.length > 0}
+      request={(id, phone) => pollVoteRequest(id, { phone, options: withdraw ? [] : options })}
+      onSuccess={() => {
+        setChoices('')
+        setWithdraw(false)
+      }}
+    >
+      <label className="grid gap-2 text-sm">
+        Exact option names, one per line
+        <Textarea
+          value={choices}
+          onChange={(event) => {
+            setChoices(event.target.value)
+          }}
+          required={!withdraw}
+          disabled={withdraw}
+        />
+      </label>
+      {!withdraw && options.some((option) => option !== option.trim()) && (
+        <div className="flex items-center gap-2 text-sm">
+          Spaces at the start or end count as part of an option.
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setChoices(options.map((option) => option.trim()).join('\n'))
+            }}
+          >
+            Trim spaces
+          </Button>
+        </div>
+      )}
+      <label className="flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          checked={withdraw}
+          onChange={(event) => {
+            setWithdraw(event.target.checked)
+          }}
+        />
+        Withdraw my vote
+      </label>
+    </MessageActionForm>
   )
 }
 

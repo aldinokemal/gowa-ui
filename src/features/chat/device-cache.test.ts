@@ -4,6 +4,7 @@ import {
   chatListQueryKey,
   chatMessagesQueryKey,
   messageMediaQueryKey,
+  pairedAccount,
   selectedChatForDevice,
 } from '@/features/chat/device-scope'
 import type { ChatInfo } from '@/api/chat'
@@ -83,4 +84,19 @@ describe('device-scoped chat selection', () => {
     expect(selectedChatForDevice({ deviceId: 'device-a', chat }, 'device-b')).toBeNull()
     expect(selectedChatForDevice({ deviceId: 'device-a', chat }, 'device-a')).toBe(chat)
   })
+})
+
+it('requires a connected account on the exact slot before deleting a chat', () => {
+  const status = {
+    device_id: 'a',
+    is_connected: true,
+    is_logged_in: true,
+    jid: '123@s.whatsapp.net',
+  }
+  expect(pairedAccount('a', status)).toBe(status.jid)
+  expect(pairedAccount('b', status)).toBeNull()
+  expect(pairedAccount('a', { ...status, is_connected: false })).toBeNull()
+  expect(pairedAccount('a', { ...status, is_logged_in: false })).toBeNull()
+  expect(pairedAccount('a', { ...status, jid: ' ' })).toBeNull()
+  expect(pairedAccount('a', { ...status, jid: undefined })).toBeNull()
 })

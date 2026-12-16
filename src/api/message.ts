@@ -12,6 +12,10 @@ function messageRequest(
   return { method: 'POST', path: `/message/${enc(messageId)}/${action}`, json }
 }
 
+export function pollVoteRequest(messageId: string, payload: { phone: string; options: string[] }) {
+  return messageRequest(messageId, 'poll-vote', payload)
+}
+
 export function reactRequest(messageId: string, payload: { phone: string; emoji: string }) {
   return messageRequest(messageId, 'reaction', payload)
 }

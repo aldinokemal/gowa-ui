@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from 'react'
+import { useAppInfo } from '@/hooks/use-app-info'
+import { useState, type CSSProperties, type FormEvent } from 'react'
 import { sendText, textRequest } from '@/api/send'
 import { FormActions } from '@/components/shared/curl-dialog'
 import { ResultPanel } from '@/components/shared/result-panel'
@@ -12,30 +13,50 @@ import { ScheduleFields } from '@/features/send/schedule-fields'
 import { useScheduleDraft } from '@/features/send/use-schedule-draft'
 import { useAllowReshare } from '@/features/send/use-allow-reshare'
 
+const statusFonts = new Map<string, CSSProperties>([
+  ['system', { fontFamily: 'system-ui' }],
+  ['system_text', { fontFamily: 'system-ui' }],
+  ['fb_script', { fontFamily: '"FB Script", cursive' }],
+  ['system_bold', { fontFamily: 'system-ui', fontWeight: 700 }],
+  ['morningbreeze_regular', { fontFamily: '"Morning Breeze", sans-serif' }],
+  ['calistoga_regular', { fontFamily: 'Calistoga, serif' }],
+  ['exo2_extrabold', { fontFamily: '"Exo 2", sans-serif', fontWeight: 800 }],
+  ['courierprime_bold', { fontFamily: '"Courier Prime", monospace', fontWeight: 700 }],
+])
+
 export function SendTextForm() {
   const jid = useRecipientJid()
+  const styling = useAppInfo().data?.status_styling
+  const [colors, setColors] = useState<{ background_color: string; text_color: string } | null>(
+    null,
+  )
+  const [font, setFont] = useState('')
   const [message, setMessage] = useState('')
   const [replyId, setReplyId] = useState('')
   const { statusRecipient, allowReshare, setAllowReshare } = useAllowReshare()
   const { draft, patch, reset: resetSchedule } = useScheduleDraft()
-
-  const mutation = useActionMutation(sendText, {
-    successMessage: (r) => (r.schedule_id ? r.status : 'Message sent'),
-    onSuccess: () => {
-      setMessage('')
-      setReplyId('')
-      setAllowReshare(false)
-      resetSchedule()
-    },
-  })
 
   const payload = {
     phone: jid,
     message,
     reply_message_id: replyId || undefined,
     allow_reshare: allowReshare || undefined,
+    ...(statusRecipient && styling && { ...colors, font }),
     ...draft,
   }
+
+  const mutation = useActionMutation(sendText, {
+    successMessage: (r) => (r.schedule_id ? r.status : 'Message sent'),
+    onSuccess: (_result, sent) => {
+      if (JSON.stringify(sent) !== JSON.stringify(payload)) return
+      setMessage('')
+      setReplyId('')
+      setAllowReshare(false)
+      setColors(null)
+      setFont('')
+      resetSchedule()
+    },
+  })
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault()
@@ -67,6 +88,81 @@ export function SendTextForm() {
           <Switch checked={allowReshare} onCheckedChange={setAllowReshare} />
           Allow resharing
         </label>
+      )}
+      {statusRecipient && styling && (
+        <fieldset className="flex flex-wrap items-end gap-4">
+          <legend className="mb-2 text-sm font-medium">Status style</legend>
+          <label className="flex h-8 items-center gap-2 text-sm">
+            <Switch
+              checked={!!colors}
+              onCheckedChange={(enabled) => {
+                setColors(enabled ? { background_color: '#146c52', text_color: '#ffffff' } : null)
+              }}
+            />
+            Custom colors
+          </label>
+          {colors && (
+            <>
+              <label className="grid gap-1 text-sm">
+                Background
+                <Input
+                  type="color"
+                  value={colors.background_color}
+                  onChange={(e) => {
+                    setColors({ ...colors, background_color: e.target.value })
+                  }}
+                />
+              </label>
+              <label className="grid gap-1 text-sm">
+                Text color
+                <Input
+                  type="color"
+                  value={colors.text_color}
+                  onChange={(e) => {
+                    setColors({ ...colors, text_color: e.target.value })
+                  }}
+                />
+              </label>
+            </>
+          )}
+          <label className="grid gap-1 text-sm">
+            Font
+            <select
+              value={font}
+              onChange={(e) => {
+                setFont(e.target.value)
+              }}
+              className="bg-background h-8 rounded-lg border px-2"
+            >
+              <option value="">WhatsApp default</option>
+              {Array.from(statusFonts.keys(), (name) => (
+                <option key={name} value={name}>
+                  {name
+                    .split('_')
+                    .map((part) => part[0].toUpperCase() + part.slice(1))
+                    .join(' ')}
+                </option>
+              ))}
+            </select>
+          </label>
+          {(colors || font) && (
+            <div
+              className="bg-muted w-full rounded-lg p-4 text-center break-words whitespace-pre-wrap"
+              style={{
+                ...statusFonts.get(font),
+                backgroundColor: colors?.background_color,
+                color: colors?.text_color,
+              }}
+            >
+              {message || 'Status preview'}
+            </div>
+          )}
+          {font && (
+            <p className="text-muted-foreground text-xs">
+              The font may look different in WhatsApp.
+            </p>
+          )}
+        </fieldset>
       )}
       <ScheduleFields draft={draft} patch={patch} />
       <FormActions

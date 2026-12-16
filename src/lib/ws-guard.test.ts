@@ -1,11 +1,17 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useWsStore, wsClient } from '@/lib/ws'
 import { useConnection } from '@/stores/connection'
+import { queryClient } from '@/lib/query-client'
 
 class FakeSocket {
   static opened: string[] = []
+  static current: FakeSocket
+  onopen?: () => void
+  onclose?: () => void
+  send = vi.fn()
   constructor(url: string) {
     FakeSocket.opened.push(url)
+    FakeSocket.current = this
   }
   close() {}
 }
@@ -15,6 +21,8 @@ describe('websocket credential transport', () => {
     wsClient.stop()
     FakeSocket.opened = []
     vi.unstubAllGlobals()
+    vi.useRealTimers()
+    queryClient.clear()
     useConnection.setState({
       baseUrl: null,
       username: null,
@@ -45,6 +53,29 @@ describe('websocket credential transport', () => {
     expect(FakeSocket.opened).toHaveLength(1)
     expect(FakeSocket.opened[0]).toContain('ws://example.com/ws')
     expect(FakeSocket.opened[0]).toContain('authorization=')
+  })
+
+  it('refreshes only the current server capabilities when the socket reconnects', () => {
+    vi.useFakeTimers()
+    vi.stubGlobal('window', globalThis)
+    vi.stubGlobal('WebSocket', FakeSocket)
+    useConnection.setState({
+      status: 'connected',
+      baseUrl: 'https://example.com',
+      connectionId: 'one',
+    })
+    const current = ['app-info', 'one']
+    const other = ['app-info', 'two']
+    queryClient.setQueryData(current, { poll_vote: true })
+    queryClient.setQueryData(other, { poll_vote: true })
+    wsClient.sync()
+    FakeSocket.current.onopen?.()
+    expect(queryClient.getQueryState(current)?.isInvalidated).toBe(false)
+    FakeSocket.current.onclose?.()
+    vi.advanceTimersByTime(1_500)
+    FakeSocket.current.onopen?.()
+    expect(queryClient.getQueryState(current)?.isInvalidated).toBe(true)
+    expect(queryClient.getQueryState(other)?.isInvalidated).toBe(false)
   })
 
   it('opens wss for an https server', () => {

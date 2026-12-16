@@ -94,7 +94,8 @@ export function FormActions({
   disabled: boolean
   request: ApiRequest
 }) {
-  const [open, setOpen] = useState(false)
+  // Keep the displayed command stable if a pending send resets its form.
+  const [preview, setPreview] = useState<ApiRequest | null>(null)
 
   return (
     <div className="flex flex-wrap items-center gap-2 self-start">
@@ -102,11 +103,24 @@ export function FormActions({
         {pending && <Loader2 className="size-4 animate-spin" />}
         {submitLabel}
       </Button>
-      <Button type="button" variant="outline" disabled={disabled} onClick={() => setOpen(true)}>
+      <Button
+        type="button"
+        variant="outline"
+        disabled={disabled}
+        onClick={() => {
+          setPreview(request)
+        }}
+      >
         <Terminal className="size-4" />
         cURL
       </Button>
-      <CurlDialog request={request} open={open} onOpenChange={setOpen} />
+      <CurlDialog
+        request={preview ?? request}
+        open={preview !== null}
+        onOpenChange={(open) => {
+          if (!open) setPreview(null)
+        }}
+      />
     </div>
   )
 }

@@ -1,3 +1,4 @@
+import { useAppInfo } from '@/hooks/use-app-info'
 import { useState, type ComponentType, type ReactNode } from 'react'
 import {
   CircleUserRound,
@@ -28,7 +29,7 @@ import { ChangeAvatarForm } from '@/features/account/change-avatar-form'
 import { ContactsView } from '@/features/account/contacts-view'
 import { PrivacyView } from '@/features/account/privacy-view'
 import { MyProfileCard } from '@/features/account/profile-card'
-import { PushnameForm } from '@/features/account/pushname-form'
+import { ProfileTextForm } from '@/features/account/pushname-form'
 import { UserCheckForm } from '@/features/account/user-check-form'
 import { UserInfoForm } from '@/features/account/user-info-form'
 
@@ -132,6 +133,7 @@ function LookupPanel() {
 }
 
 export default function AccountPage() {
+  const showAbout = useAppInfo().data?.profile_about
   const device = useSelectedDevice()
 
   return (
@@ -160,8 +162,16 @@ export default function AccountPage() {
               <ChangeAvatarForm />
             </ActionCard>
             <ActionCard title="Change push name" description="Update your WhatsApp display name.">
-              <PushnameForm />
+              <ProfileTextForm key={device} />
             </ActionCard>
+            {showAbout && (
+              <ActionCard
+                title="Change About"
+                description="Set the text shown on your WhatsApp profile."
+              >
+                <ProfileTextForm key={device} about />
+              </ActionCard>
+            )}
             <ActionCard title="My privacy" description="Your current privacy settings.">
               <PrivacyView />
             </ActionCard>
