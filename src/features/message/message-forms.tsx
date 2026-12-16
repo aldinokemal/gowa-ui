@@ -46,16 +46,18 @@ function MessageActionForm({
   onSuccess?: () => void
 }) {
   const jid = useRecipientJid()
+  const submission = { request: request(messageId.trim(), jid), successMessage }
   const mutation = useActionMutation(
-    (vars: { messageId: string; phone: string }) =>
-      // Some actions answer without results; only a scheduled forward carries a schedule.
-      exec<SendResult | undefined>(request(vars.messageId, vars.phone)),
-    { successMessage: (r) => (r?.schedule_id ? r.status : successMessage), onSuccess },
+    async (submitted: typeof submission) => {
+      const result = await exec<SendResult | undefined>(submitted.request)
+      return result?.schedule_id ? result : { status: submitted.successMessage }
+    },
+    { successMessage: (result) => result.status, onSuccess },
   )
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault()
-    mutation.mutate({ messageId: messageId.trim(), phone: jid })
+    mutation.mutate(submission)
   }
 
   return (
@@ -65,13 +67,9 @@ function MessageActionForm({
         submitLabel={submitLabel}
         pending={mutation.isPending}
         disabled={!messageId.trim() || !jid || !extraValid}
-        request={request(messageId.trim(), jid)}
+        request={submission.request}
       />
-      {mutation.isSuccess && (
-        <ResultPanel
-          result={mutation.data?.schedule_id ? mutation.data : { status: successMessage }}
-        />
-      )}
+      {mutation.isSuccess && <ResultPanel result={mutation.data} />}
     </form>
   )
 }

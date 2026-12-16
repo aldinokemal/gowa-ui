@@ -51,7 +51,11 @@ export default function ChatsPage() {
               key={`${device}:${selected.jid}`}
               chat={selected}
               deviceId={device}
-              onDeleted={() => setSelection((current) => (current === selection ? null : current))}
+              onDeleted={() =>
+                setSelection((current) =>
+                  selectedChatForDevice(current, device)?.jid === selected.jid ? null : current,
+                )
+              }
             />
           ) : (
             <div className="text-muted-foreground flex h-full flex-col items-center justify-center gap-2">
