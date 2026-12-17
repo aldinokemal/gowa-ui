@@ -100,10 +100,16 @@ export function getUserAvatar(params: AvatarParams, deviceId?: string): Promise<
   )
 }
 
-export async function changeAvatar(file: File): Promise<void> {
+export async function changeAvatar(file: File, deviceId: string): Promise<void> {
   const data = new FormData()
   data.append('avatar', file)
-  await http.post('/user/avatar', data)
+  await http.post('/user/avatar', data, {
+    headers: { 'X-Device-Id': encodeURIComponent(deviceId) },
+  })
+}
+
+export async function removeAvatar(deviceId: string): Promise<void> {
+  await http.delete('/user/avatar', { headers: { 'X-Device-Id': encodeURIComponent(deviceId) } })
 }
 
 export async function changeAbout(about: string): Promise<void> {

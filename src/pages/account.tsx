@@ -1,3 +1,4 @@
+import { useConnection } from '@/stores/connection'
 import { useAppInfo } from '@/hooks/use-app-info'
 import { useState, type ComponentType, type ReactNode } from 'react'
 import {
@@ -133,7 +134,8 @@ function LookupPanel() {
 }
 
 export default function AccountPage() {
-  const showAbout = useAppInfo().data?.profile_about
+  const { data: info } = useAppInfo()
+  const connectionId = useConnection((state) => state.connectionId)
   const device = useSelectedDevice()
 
   return (
@@ -159,12 +161,16 @@ export default function AccountPage() {
           <TabsContent value="profile" className="flex max-w-2xl flex-col gap-4">
             <MyProfileCard />
             <ActionCard title="Change avatar" description="Update your own profile picture.">
-              <ChangeAvatarForm />
+              <ChangeAvatarForm
+                key={JSON.stringify([connectionId, device])}
+                deviceId={device}
+                canRemove={info?.remove_avatar}
+              />
             </ActionCard>
             <ActionCard title="Change push name" description="Update your WhatsApp display name.">
               <ProfileTextForm key={device} />
             </ActionCard>
-            {showAbout && (
+            {info?.profile_about && (
               <ActionCard
                 title="Change About"
                 description="Set the text shown on your WhatsApp profile."
