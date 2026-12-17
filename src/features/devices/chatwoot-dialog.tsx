@@ -107,7 +107,7 @@ function ChatwootForm({
   const queryClient = useQueryClient()
   const connectionId = useConnection((state) => state.connectionId)
   const { data: info } = useAppInfo()
-  const canAutoCreate = info?.chatwoot_auto_create === true
+  const canAutoCreate = info?.chatwoot_device_auto_create === true
   // Seeded once: later query updates must not overwrite what the user is editing.
   const [url, setUrl] = useState(existing?.chatwoot_url ?? '')
   const [accountId, setAccountId] = useState(existing ? String(existing.account_id) : '')
@@ -212,7 +212,11 @@ function ChatwootForm({
               <Switch
                 id="chatwoot-auto-create"
                 checked={autoCreate}
-                onCheckedChange={(choice) => setSetup((current) => ({ ...current, choice }))}
+                onCheckedChange={(choice) => {
+                  setSetup((current) => ({ ...current, choice }))
+                  // Automatic setup falls back to the inbox's own secret, so nothing is removed.
+                  if (choice) setRemoveSecret(false)
+                }}
               />
             </div>
             <p className="text-muted-foreground text-xs">
@@ -266,17 +270,19 @@ function ChatwootForm({
               type="password"
               autoComplete="off"
               placeholder={
-                existing?.webhook_secret_set
-                  ? 'leave blank to keep the stored secret'
-                  : autoCreate
-                    ? "leave blank to use the inbox's own secret"
+                autoCreate
+                  ? existing?.webhook_secret_set
+                    ? "leave blank to keep it, or to use a new inbox's own secret"
+                    : "leave blank to use the inbox's own secret"
+                  : existing?.webhook_secret_set
+                    ? 'leave blank to keep the stored secret'
                     : "the inbox API channel's secret"
               }
               value={secret}
               disabled={removeSecret}
               onChange={(event) => setSecret(event.target.value)}
             />
-            {existing?.webhook_secret_set && (
+            {existing?.webhook_secret_set && !autoCreate && (
               <Button
                 type="button"
                 variant="outline"
@@ -290,7 +296,9 @@ function ChatwootForm({
             )}
           </div>
           <p className="text-muted-foreground text-xs">
-            Without one, the global CHATWOOT_WEBHOOK_SECRET protects this device&apos;s webhooks.
+            {autoCreate
+              ? 'Without one, GOWA saves the signing secret of the inbox it creates or reuses.'
+              : "Without one, the global CHATWOOT_WEBHOOK_SECRET protects this device's webhooks."}
           </p>
         </div>
         <div className="flex items-center justify-between gap-4">

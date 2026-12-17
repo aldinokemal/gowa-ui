@@ -24,7 +24,7 @@ export interface ChatwootConfigPayload {
   account_id: number
   /** Omitted with auto_create, so GOWA finds or creates the inbox. */
   inbox_id?: number
-  /** Servers reporting chatwoot_auto_create in /app/info only. */
+  /** Servers reporting chatwoot_device_auto_create in /app/info only. */
   auto_create?: boolean
   /** Name for a new inbox; omitted uses "WhatsApp <number>". */
   inbox_name?: string

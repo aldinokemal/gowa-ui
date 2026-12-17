@@ -89,13 +89,15 @@ controls and WAV downloads, and confirm everyone's consent before recording.
 
 ## Device Chatwoot config
 
-Offer automatic inbox setup only when `/app/info` reports `chatwoot_auto_create`.
+Offer automatic inbox setup only when `/app/info` reports `chatwoot_device_auto_create`
+(false when the server has no public `CHATWOOT_WEBHOOK_URL`).
 Then send `auto_create: true` and an optional `inbox_name`, and leave out `inbox_id`.
 The response's `inbox_created` is present only after GOWA contacted Chatwoot: true
 when it created the inbox, false when it reused one. Older servers keep the manual
 inbox ID form. Typing an Inbox ID pins the draft to manual setup, so a capability
 refresh during editing never drops it. For an existing config with the same URL and
-account, GOWA keeps the current inbox and ignores `inbox_name`.
+account, GOWA keeps the current inbox and ignores `inbox_name`. In automatic mode the
+webhook secret falls back to the inbox's own signing secret, so the form offers no Remove.
 
 ## Lists across server versions
 
