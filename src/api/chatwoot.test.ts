@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { chatwootPayload, defaultInboxName, type ChatwootDraft } from '@/api/chatwoot'
+import {
+  chatwootPayload,
+  defaultInboxName,
+  editInboxId,
+  initialInboxSetup,
+  usesAutoCreate,
+  type ChatwootDraft,
+} from '@/api/chatwoot'
 
 const draft: ChatwootDraft = {
   url: ' https://chat.example.com ',
@@ -55,5 +62,34 @@ describe('default inbox name', () => {
   it('falls back to the device ID before pairing', () => {
     expect(defaultInboxName({ id: 'sales' })).toBe('WhatsApp sales')
     expect(defaultInboxName({ id: 'sales', jid: '' })).toBe('WhatsApp sales')
+  })
+})
+
+describe('inbox setup mode', () => {
+  it('defaults a new draft to automatic setup where the server offers it', () => {
+    expect(usesAutoCreate(initialInboxSetup(null), true)).toBe(true)
+    expect(usesAutoCreate(initialInboxSetup(null), false)).toBe(false)
+  })
+
+  it('opens an existing config in manual mode with its inbox ID', () => {
+    const setup = initialInboxSetup({ inbox_id: 12 })
+    expect(setup.inboxId).toBe('12')
+    expect(usesAutoCreate(setup, true)).toBe(false)
+  })
+
+  it('keeps a typed Inbox ID when the server gains automatic setup during editing', () => {
+    // Older server: the form shows the Inbox ID field and the user fills it in.
+    const setup = editInboxId(initialInboxSetup(null), '12')
+    // A reconnect refreshes /app/info from an upgraded server before Save.
+    const autoCreate = usesAutoCreate(setup, true)
+    expect(autoCreate).toBe(false)
+    const payload = chatwootPayload({ ...draft, inboxId: setup.inboxId, autoCreate })
+    expect(payload.inbox_id).toBe(12)
+    expect(payload).not.toHaveProperty('auto_create')
+  })
+
+  it('still lets the user switch to automatic setup after typing an ID', () => {
+    const setup = { ...editInboxId(initialInboxSetup(null), '12'), choice: true }
+    expect(usesAutoCreate(setup, true)).toBe(true)
   })
 })

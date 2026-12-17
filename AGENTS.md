@@ -93,7 +93,9 @@ Offer automatic inbox setup only when `/app/info` reports `chatwoot_auto_create`
 Then send `auto_create: true` and an optional `inbox_name`, and leave out `inbox_id`.
 The response's `inbox_created` is present only after GOWA contacted Chatwoot: true
 when it created the inbox, false when it reused one. Older servers keep the manual
-inbox ID form.
+inbox ID form. Typing an Inbox ID pins the draft to manual setup, so a capability
+refresh during editing never drops it. For an existing config with the same URL and
+account, GOWA keeps the current inbox and ignores `inbox_name`.
 
 ## Lists across server versions
 

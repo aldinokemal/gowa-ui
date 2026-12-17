@@ -6,8 +6,11 @@ import {
   chatwootPayload,
   defaultInboxName,
   deleteChatwootConfig,
+  editInboxId,
   getChatwootConfig,
+  initialInboxSetup,
   saveChatwootConfig,
+  usesAutoCreate,
   type ChatwootConfig,
 } from '@/api/chatwoot'
 import {
@@ -51,7 +54,7 @@ export function DeviceChatwootDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Chatwoot for {device.display_name || device.id}</DialogTitle>
           <DialogDescription>
@@ -108,10 +111,8 @@ function ChatwootForm({
   // Seeded once: later query updates must not overwrite what the user is editing.
   const [url, setUrl] = useState(existing?.chatwoot_url ?? '')
   const [accountId, setAccountId] = useState(existing ? String(existing.account_id) : '')
-  const [inboxId, setInboxId] = useState(existing ? String(existing.inbox_id) : '')
-  // A new config starts with automatic setup; null follows the server's support until toggled.
-  const [autoChoice, setAutoChoice] = useState<boolean | null>(existing ? false : null)
-  const autoCreate = canAutoCreate && (autoChoice ?? true)
+  const [setup, setSetup] = useState(() => initialInboxSetup(existing))
+  const autoCreate = usesAutoCreate(setup, canAutoCreate)
   const [inboxName, setInboxName] = useState('')
   const [token, setToken] = useState('')
   const [secret, setSecret] = useState('')
@@ -126,7 +127,7 @@ function ChatwootForm({
         chatwootPayload({
           url,
           accountId,
-          inboxId,
+          inboxId: setup.inboxId,
           autoCreate,
           inboxName,
           token,
@@ -193,8 +194,10 @@ function ChatwootForm({
                 id="chatwoot-inbox"
                 type="number"
                 min={1}
-                value={inboxId}
-                onChange={(event) => setInboxId(event.target.value)}
+                value={setup.inboxId}
+                onChange={(event) =>
+                  setSetup((current) => editInboxId(current, event.target.value))
+                }
                 required
               />
             </div>
@@ -209,12 +212,14 @@ function ChatwootForm({
               <Switch
                 id="chatwoot-auto-create"
                 checked={autoCreate}
-                onCheckedChange={setAutoChoice}
+                onCheckedChange={(choice) => setSetup((current) => ({ ...current, choice }))}
               />
             </div>
             <p className="text-muted-foreground text-xs">
               {autoCreate
-                ? "GOWA reuses the API inbox already pointing at this device's webhook, or creates one with the webhook and secret set. Use an administrator token."
+                ? existing
+                  ? 'With the same Chatwoot URL and account, GOWA keeps the current inbox and ignores the name. Otherwise it reuses or creates an inbox as for a new config. Use an administrator token.'
+                  : "GOWA reuses the API inbox already pointing at this device's webhook, or creates one with the webhook and secret set. Use an administrator token."
                 : 'Enter the ID of an API inbox you created in Chatwoot.'}
             </p>
           </div>

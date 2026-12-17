@@ -63,6 +63,29 @@ export function chatwootPayload(draft: ChatwootDraft): ChatwootConfigPayload {
   }
 }
 
+/** How the draft gets its inbox: `choice` stays null until the user picks a mode. */
+export interface InboxSetup {
+  inboxId: string
+  choice: boolean | null
+}
+
+/** An existing config starts in manual mode; a new one follows the server until the user picks. */
+export function initialInboxSetup(existing: { inbox_id: number } | null): InboxSetup {
+  return existing
+    ? { inboxId: String(existing.inbox_id), choice: false }
+    : { inboxId: '', choice: null }
+}
+
+/** Typing an Inbox ID picks manual setup, so a later capability refresh keeps that ID. */
+export function editInboxId(setup: InboxSetup, inboxId: string): InboxSetup {
+  return { ...setup, inboxId, choice: false }
+}
+
+/** Automatic setup runs only where the server offers it; an untouched new draft defaults to it. */
+export function usesAutoCreate(setup: InboxSetup, canAutoCreate: boolean): boolean {
+  return canAutoCreate && (setup.choice ?? true)
+}
+
 /** The default name GOWA gives a new inbox: the paired number, else the device ID. */
 export function defaultInboxName(device: { id: string; jid?: string }): string {
   const user = device.jid?.split(/[@:.]/)[0]
