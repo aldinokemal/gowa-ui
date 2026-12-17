@@ -6,6 +6,7 @@ import {
 } from 'axios'
 import { afterEach, describe, expect, it } from 'vitest'
 import { fetchStoredFile } from '@/api/app'
+import { saveChatwootConfig } from '@/api/chatwoot'
 import {
   addDevice,
   checkDeviceProxy,
@@ -117,6 +118,38 @@ describe('credential transport on ordinary requests', () => {
     useConnection.setState({ allowInsecureHttp: true })
     await checkDeviceProxy('a', proxy)
     expect(calls).toBe(3)
+  })
+
+  it('protects the Chatwoot API token on remote HTTP without Basic Auth', async () => {
+    let calls = 0
+    http.defaults.adapter = async (config) => {
+      calls++
+      return jsonResponse(config, {})
+    }
+    useConnection.setState({
+      status: 'connected',
+      baseUrl: 'http://example.com',
+      connectionId: 'conn',
+      username: null,
+      password: null,
+      allowInsecureHttp: false,
+    })
+    const config = {
+      chatwoot_url: 'https://chatwoot.example',
+      account_id: 1,
+      inbox_id: 2,
+      enabled: true,
+    }
+    await expect(
+      saveChatwootConfig('a', { ...config, api_token: 'admin-token' }),
+    ).rejects.toMatchObject({ code: 'INSECURE_TRANSPORT' })
+    expect(calls).toBe(0)
+    // No token: the server keeps the stored one, so nothing secret goes out.
+    await saveChatwootConfig('a', config)
+    expect(calls).toBe(1)
+    useConnection.setState({ allowInsecureHttp: true })
+    await saveChatwootConfig('a', { ...config, api_token: 'admin-token' })
+    expect(calls).toBe(2)
   })
 
   it('sends credentials to loopback HTTP and to remote HTTP when allowed', async () => {
