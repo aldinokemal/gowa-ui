@@ -24,6 +24,11 @@ Use the matching `/app/info` flags for `profile_about`, `group_membership_settin
 outside text statuses. An empty vote array withdraws a vote, so require an explicit
 withdrawal. Confirm the account and chat before deleting history.
 
+Gate avatar deletion on `remove_avatar` and channel creation and notification
+controls on `newsletter_management`. Confirm the paired account before removing
+its photo. Channel `viewer_metadata` can be null. When `mute` is missing,
+offer both actions without claiming a notification state.
+
 Refresh the active connection’s `/app/info` cache after a WebSocket reconnect.
 `GET /devices/{device_id}/status` may include `jid` and `is_business`. Older
 servers can omit both. A false Business flag can mean the account is logged out

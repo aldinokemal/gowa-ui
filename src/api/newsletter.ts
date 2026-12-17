@@ -100,6 +100,25 @@ export interface NewsletterMedia {
   file_size: number
 }
 
+export function createNewsletter(
+  channel: { name: string; description?: string },
+  deviceId: string,
+): Promise<NewsletterMetadata> {
+  return results(http.post('/newsletter/create', channel, { headers: deviceHeaders(deviceId) }))
+}
+
+export async function setNewsletterMute(
+  newsletter_id: string,
+  muted: boolean,
+  deviceId: string,
+): Promise<void> {
+  await http.post(
+    muted ? '/newsletter/mute' : '/newsletter/unmute',
+    { newsletter_id },
+    { headers: deviceHeaders(deviceId) },
+  )
+}
+
 export async function followNewsletter(newsletter_id: string): Promise<void> {
   await http.post('/newsletter/follow', { newsletter_id })
 }

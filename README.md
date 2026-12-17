@@ -33,6 +33,16 @@ Use gowa-ui 1.19.0 with the signed v0.2.0 worker for [one-to-one video](#one-to-
 An older voice-only worker keeps the voice dialer. Video controls require
 `results.video_calls` in `GET /app/info` and WebCodecs support for H.264.
 
+Select a paired device. The dashboard shows these actions when `GET /app/info` reports the matching flag.
+
+| Task | Where to find it | Required flag |
+| --- | --- | --- |
+| Remove your profile photo | **Account → My profile → Change avatar → Remove avatar** | `remove_avatar` |
+| Create a WhatsApp channel | **Channels & Calls → Following → Create channel** | `newsletter_management` |
+| Mute or unmute channel notifications | **Channels & Calls → Following → Newsletters** | `newsletter_management` |
+
+Check the account and device before confirming removal. WhatsApp may ask you to accept its channel terms in the mobile app before you can create a channel. Muting notifications leaves the channel in your list.
+
 ## GOWA v10.5.0
 
 Select a paired device. gowa-ui 1.18.0 reads the flags in `GET /app/info` and hides controls the server does not support. An older dashboard may lack the controls even after you update the server.

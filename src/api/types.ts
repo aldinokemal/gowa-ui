@@ -43,6 +43,8 @@ export interface AppInfo {
   scheduled_sends?: boolean
   blast_sends?: boolean
   profile_about?: boolean
+  remove_avatar?: boolean
+  newsletter_management?: boolean
   group_membership_settings?: boolean
   poll_vote?: boolean
   delete_chat?: boolean
