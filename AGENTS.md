@@ -88,7 +88,8 @@ Show Decline for incoming `video: true` even if video is unsupported. Send the
 one-use `video_token` as the first text frame on `/call/video`. Wait for `ready`
 and the connecting or active state before sending camera frames. Each message
 contains one byte of clockwise quarter turns and one H.264 Annex B access unit
-up to 180 KiB. Honor `keyframe` requests. Keep camera, codec and socket lifetime
+up to 180 KiB. Honor `keyframe` requests. While deltas arrive without a decoder,
+send the text `keyframe` at most once a second. Keep camera, codec and socket lifetime
 bound to the same call as audio. Use synthetic media in tests.
 
 Only request `media_control` when `/app/info` advertises `call_media`.

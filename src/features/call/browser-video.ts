@@ -115,6 +115,7 @@ export class BrowserVideo {
   private annexB = new AnnexB()
   private rotations = new Map<number, number>()
   private sequence = 0
+  private asked = -1000
 
   constructor(camera: MediaStreamTrack) {
     this.camera = camera
@@ -258,11 +259,12 @@ export class BrowserVideo {
     if (packet[0] > 3) return
     const unit = this.annexB.read(packet.subarray(1))
     if (!unit) return
-    if (this.decoder && (this.decoder.decodeQueueSize >= 3 || this.rotations.size >= 8))
+    // Without bitstream_restriction a decoder may hold a full DPB of 16 pictures.
+    if (this.decoder && (this.decoder.decodeQueueSize >= 3 || this.rotations.size > 16))
       this.resetDecoder()
     try {
       if (!this.decoder) {
-        if (!unit.key) return
+        if (!unit.key) return this.requestKey()
         this.decoder = new VideoDecoder({ output: this.draw, error: this.resetDecoder })
         this.decoder.configure(decodeConfig)
       }
@@ -302,6 +304,14 @@ export class BrowserVideo {
     } finally {
       frame.close()
     }
+  }
+
+  // Deltas are useless without a decoder. Ask the peer for an IDR, once a second at most.
+  private requestKey() {
+    const now = performance.now()
+    if (this.socket?.readyState !== WebSocket.OPEN || now - this.asked < 1000) return
+    this.asked = now
+    this.socket.send('keyframe')
   }
 
   // A lost reference picture invalidates all following deltas. Resume at the next IDR.
