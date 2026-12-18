@@ -108,6 +108,20 @@ Keep all three tokens out of URLs, logs, storage and cached status.
 Use `X-Call-Token` for audio controls and WAV downloads, and confirm
 everyone's consent before recording.
 
+## Device Chatwoot config
+
+Offer automatic inbox setup only when `/app/info` reports `chatwoot_device_auto_create`
+(false when the server has no public `CHATWOOT_WEBHOOK_URL`).
+Then send `auto_create: true` and an optional `inbox_name`, and leave out `inbox_id`.
+The response's `inbox_created` is present only after GOWA contacted Chatwoot: true
+when it created the inbox, false when it reused one. Older servers keep the manual
+inbox ID form. Typing an Inbox ID pins the draft to manual setup, so a capability
+refresh during editing never drops it. For an existing config with the same URL and
+account, GOWA keeps the current inbox and ignores `inbox_name`. Leaving the secret
+blank keeps the stored value, even if empty. Only when provisioning an inbox for a
+new config or a different URL or account does GOWA use the inbox's signing secret
+by default. Hide Remove in automatic mode.
+
 ## Lists across server versions
 
 Use [list-page.ts](src/lib/list-page.ts) and [use-list-pages.ts](src/hooks/use-list-pages.ts)

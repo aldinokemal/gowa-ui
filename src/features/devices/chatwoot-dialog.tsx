@@ -3,9 +3,14 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Copy, Loader2, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import {
+  chatwootPayload,
+  defaultInboxName,
   deleteChatwootConfig,
+  editInboxId,
   getChatwootConfig,
+  initialInboxSetup,
   saveChatwootConfig,
+  usesAutoCreate,
   type ChatwootConfig,
 } from '@/api/chatwoot'
 import {
@@ -49,7 +54,7 @@ export function DeviceChatwootDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Chatwoot for {device.display_name || device.id}</DialogTitle>
           <DialogDescription>
@@ -101,10 +106,14 @@ function ChatwootForm({
 }) {
   const queryClient = useQueryClient()
   const connectionId = useConnection((state) => state.connectionId)
+  const { data: info } = useAppInfo()
+  const canAutoCreate = info?.chatwoot_device_auto_create === true
   // Seeded once: later query updates must not overwrite what the user is editing.
   const [url, setUrl] = useState(existing?.chatwoot_url ?? '')
   const [accountId, setAccountId] = useState(existing ? String(existing.account_id) : '')
-  const [inboxId, setInboxId] = useState(existing ? String(existing.inbox_id) : '')
+  const [setup, setSetup] = useState(() => initialInboxSetup(existing))
+  const autoCreate = usesAutoCreate(setup, canAutoCreate)
+  const [inboxName, setInboxName] = useState('')
   const [token, setToken] = useState('')
   const [secret, setSecret] = useState('')
   const [removeSecret, setRemoveSecret] = useState(false)
@@ -113,17 +122,28 @@ function ChatwootForm({
 
   const save = useMutation({
     mutationFn: () =>
-      saveChatwootConfig(device.id, {
-        chatwoot_url: url.trim(),
-        account_id: Number(accountId),
-        inbox_id: Number(inboxId),
-        api_token: token.trim() || undefined,
-        enabled,
-        webhook_secret: removeSecret ? '' : secret.trim() || undefined,
-      }),
+      saveChatwootConfig(
+        device.id,
+        chatwootPayload({
+          url,
+          accountId,
+          inboxId: setup.inboxId,
+          autoCreate,
+          inboxName,
+          token,
+          secret,
+          removeSecret,
+          enabled,
+        }),
+      ),
     onSuccess: (saved) => {
-      toast.success(`Chatwoot config saved for ${device.id}`)
+      toast.success(savedMessage(device.id, saved))
       queryClient.setQueryData(scopedQueryKey(queryKey, connectionId), saved)
+      // Moving an existing config can assign a different inbox without remounting the form.
+      if (saved.inbox_created !== undefined) {
+        setSetup(initialInboxSetup(saved))
+        setInboxName('')
+      }
       setToken('')
       setSecret('')
       setRemoveSecret(false)
@@ -148,7 +168,7 @@ function ChatwootForm({
 
   return (
     <>
-      <form className="flex flex-col gap-4" onSubmit={onSubmit}>
+      <form className="flex flex-col gap-4" onSubmit={onSubmit} inert={busy} aria-busy={busy}>
         {existing && <WebhookUrl config={existing} />}
         <div className="flex flex-col gap-2">
           <Label htmlFor="chatwoot-url">Chatwoot URL</Label>
@@ -172,18 +192,61 @@ function ChatwootForm({
               required
             />
           </div>
+          {!autoCreate && (
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="chatwoot-inbox">Inbox ID</Label>
+              <Input
+                id="chatwoot-inbox"
+                type="number"
+                min={1}
+                value={setup.inboxId}
+                onChange={(event) => {
+                  const inboxId = event.target.value
+                  setSetup((current) => editInboxId(current, inboxId))
+                }}
+                required
+              />
+            </div>
+          )}
+        </div>
+        {canAutoCreate && (
           <div className="flex flex-col gap-2">
-            <Label htmlFor="chatwoot-inbox">Inbox ID</Label>
+            <div className="flex items-center justify-between gap-4">
+              <Label htmlFor="chatwoot-auto-create" className="font-normal">
+                Create the inbox automatically
+              </Label>
+              <Switch
+                id="chatwoot-auto-create"
+                checked={autoCreate}
+                onCheckedChange={(choice) => {
+                  setSetup((current) => ({ ...current, choice }))
+                  // Automatic setup never explicitly removes the secret.
+                  if (choice) setRemoveSecret(false)
+                }}
+              />
+            </div>
+            <p className="text-muted-foreground text-xs">
+              {autoCreate
+                ? existing
+                  ? 'With the same Chatwoot URL and account, GOWA keeps the current inbox and ignores the name. Otherwise it reuses or creates an inbox as for a new config. Use an administrator token.'
+                  : "GOWA reuses the API inbox already pointing at this device's webhook, or creates one with the webhook and secret set. Use an administrator token."
+                : 'Enter the ID of an API inbox you created in Chatwoot.'}
+            </p>
+          </div>
+        )}
+        {autoCreate && (
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="chatwoot-inbox-name">Inbox name (optional)</Label>
             <Input
-              id="chatwoot-inbox"
-              type="number"
-              min={1}
-              value={inboxId}
-              onChange={(event) => setInboxId(event.target.value)}
-              required
+              id="chatwoot-inbox-name"
+              placeholder={defaultInboxName(device)}
+              value={inboxName}
+              onChange={(event) => {
+                setInboxName(event.target.value)
+              }}
             />
           </div>
-        </div>
+        )}
         <div className="flex flex-col gap-2">
           <Label htmlFor="chatwoot-token">API token</Label>
           <Input
@@ -215,15 +278,17 @@ function ChatwootForm({
               type="password"
               autoComplete="off"
               placeholder={
-                existing?.webhook_secret_set
-                  ? 'leave blank to keep the stored secret'
-                  : "the inbox API channel's secret"
+                autoCreate
+                  ? 'optional signing secret'
+                  : existing?.webhook_secret_set
+                    ? 'leave blank to keep the stored secret'
+                    : "the inbox API channel's secret"
               }
               value={secret}
               disabled={removeSecret}
               onChange={(event) => setSecret(event.target.value)}
             />
-            {existing?.webhook_secret_set && (
+            {existing?.webhook_secret_set && !autoCreate && (
               <Button
                 type="button"
                 variant="outline"
@@ -237,7 +302,11 @@ function ChatwootForm({
             )}
           </div>
           <p className="text-muted-foreground text-xs">
-            Without one, the global CHATWOOT_WEBHOOK_SECRET protects this device&apos;s webhooks.
+            {autoCreate
+              ? existing
+                ? "Leave blank to keep the current secret, even if empty. If you change the URL or account, GOWA uses the destination inbox's signing secret instead."
+                : 'Leave blank to use the signing secret of the inbox GOWA creates or reuses.'
+              : "Without one, the global CHATWOOT_WEBHOOK_SECRET protects this device's webhooks."}
           </p>
         </div>
         <div className="flex items-center justify-between gap-4">
@@ -294,6 +363,14 @@ function ChatwootForm({
       </AlertDialog>
     </>
   )
+}
+
+function savedMessage(deviceId: string, saved: ChatwootConfig): string {
+  if (saved.inbox_created === true)
+    return `Chatwoot inbox ${saved.inbox_id} created for ${deviceId}`
+  if (saved.inbox_created === false)
+    return `Existing Chatwoot inbox ${saved.inbox_id} linked to ${deviceId}`
+  return `Chatwoot config saved for ${deviceId}`
 }
 
 /** The per-device URL to paste into the Chatwoot inbox, made absolute when the server sent a path. */
