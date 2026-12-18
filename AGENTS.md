@@ -112,8 +112,10 @@ The response's `inbox_created` is present only after GOWA contacted Chatwoot: tr
 when it created the inbox, false when it reused one. Older servers keep the manual
 inbox ID form. Typing an Inbox ID pins the draft to manual setup, so a capability
 refresh during editing never drops it. For an existing config with the same URL and
-account, GOWA keeps the current inbox and ignores `inbox_name`. In automatic mode the
-webhook secret falls back to the inbox's own signing secret, so the form offers no Remove.
+account, GOWA keeps the current inbox and ignores `inbox_name`. Leaving the secret
+blank keeps the stored value, even if empty. Only when provisioning an inbox for a
+new config or a different URL or account does GOWA use the inbox's signing secret
+by default. Hide Remove in automatic mode.
 
 ## Lists across server versions
 

@@ -220,7 +220,7 @@ function ChatwootForm({
                 checked={autoCreate}
                 onCheckedChange={(choice) => {
                   setSetup((current) => ({ ...current, choice }))
-                  // Automatic setup falls back to the inbox's own secret, so nothing is removed.
+                  // Automatic setup never explicitly removes the secret.
                   if (choice) setRemoveSecret(false)
                 }}
               />
@@ -279,9 +279,7 @@ function ChatwootForm({
               autoComplete="off"
               placeholder={
                 autoCreate
-                  ? existing?.webhook_secret_set
-                    ? "leave blank to keep it, or to use a new inbox's own secret"
-                    : "leave blank to use the inbox's own secret"
+                  ? 'optional signing secret'
                   : existing?.webhook_secret_set
                     ? 'leave blank to keep the stored secret'
                     : "the inbox API channel's secret"
@@ -305,7 +303,9 @@ function ChatwootForm({
           </div>
           <p className="text-muted-foreground text-xs">
             {autoCreate
-              ? 'Without one, GOWA saves the signing secret of the inbox it creates or reuses.'
+              ? existing
+                ? "Leave blank to keep the current secret, even if empty. If you change the URL or account, GOWA uses the destination inbox's signing secret instead."
+                : 'Leave blank to use the signing secret of the inbox GOWA creates or reuses.'
               : "Without one, the global CHATWOOT_WEBHOOK_SECRET protects this device's webhooks."}
           </p>
         </div>
