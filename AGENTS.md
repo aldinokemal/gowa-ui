@@ -24,6 +24,11 @@ Use the matching `/app/info` flags for `profile_about`, `group_membership_settin
 outside text statuses. An empty vote array withdraws a vote, so require an explicit
 withdrawal. Confirm the account and chat before deleting history.
 
+Gate avatar deletion on `remove_avatar` and channel creation and notification
+controls on `newsletter_management`. Confirm the paired account before removing
+its photo. Channel `viewer_metadata` can be null. When `mute` is missing,
+offer both actions without claiming a notification state.
+
 Refresh the active connection’s `/app/info` cache after a WebSocket reconnect.
 `GET /devices/{device_id}/status` may include `jid` and `is_business`. Older
 servers can omit both. A false Business flag can mean the account is logged out
@@ -73,19 +78,30 @@ synthetic recipients in tests.
 Gate the phone controls and status queries on `/app/info` reporting `voice_calls`.
 Show optional `voip.state` and `voip.version` in Channels & Calls. Refresh transient
 installation state from the shell. Older servers can omit `voip`. Never require the
-plugin for native rejection or unrelated pages. Keep the audio session in the application shell so page navigation preserves
-calls and device or server changes release the microphone. A `CALL_INCOMING`
-notification refreshes the selected device's status. Only a user gesture can
-start microphone capture. Keep the one-use `audio_token` from start or answer
-out of URLs, logs, storage and query caches. Send it as the first text frame
+plugin for native rejection or unrelated pages. Keep call media in the application
+shell so navigation preserves calls and changing device or server releases both
+tracks. A `CALL_INCOMING` notification refreshes the selected device's status.
+Only a user gesture can start capture. Send the one-use `audio_token` from start
+or answer as the first text frame
 on `/call/audio` before streaming binary 16 kHz mono PCM. The worklet is
-bundled as text in the HTML file. Test calls with synthetic audio unless
-the user has authorized the specific peer.
+bundled as text in the HTML file.
+
+Require `video_calls: true` and H.264 WebCodecs support for experimental
+one-to-one video. Check capabilities without requesting a camera. Only the
+Video and Answer video buttons may send `video: true` with `browser_audio: true`.
+Show Decline for incoming `video: true` even if video is unsupported. Send the
+one-use `video_token` as the first text frame on `/call/video`. Wait for `ready`
+and the connecting or active state before sending camera frames. Each message
+contains one byte of clockwise quarter turns and one H.264 Annex B access unit
+up to 180 KiB. Honor `keyframe` requests. While deltas arrive without a decoder,
+send the text `keyframe` at most once a second. Keep camera, codec and socket lifetime
+bound to the same call as audio. Use synthetic media in tests.
 
 Only request `media_control` when `/app/info` advertises `call_media`.
 Keep `media_token` in memory for the originating device, connection and call.
-Exclude both call tokens from cached status. Use `X-Call-Token` for media
-controls and WAV downloads, and confirm everyone's consent before recording.
+Keep all three tokens out of URLs, logs, storage and cached status.
+Use `X-Call-Token` for audio controls and WAV downloads, and confirm
+everyone's consent before recording.
 
 ## Device Chatwoot config
 

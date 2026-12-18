@@ -27,6 +27,22 @@ The dashboard talks to gowa from the browser, so the server needs a few cross-or
 - **WebSocket auth** — `/ws?device_id=<id>&authorization=<base64(user:pass)>`. Browsers can't set headers on WebSocket connections, so the credential goes in the query string — use TLS.
 - **Server info** — `GET /app/info` (version, media size limits).
 
+## GOWA v10.6.0
+
+Use gowa-ui 1.19.0 with the signed v0.2.0 worker for [one-to-one video](#one-to-one-video-experimental).
+An older voice-only worker keeps the voice dialer. Video controls require
+`results.video_calls` in `GET /app/info` and WebCodecs support for H.264.
+
+Select a paired device. The dashboard shows these actions when `GET /app/info` reports the matching flag.
+
+| Task | Where to find it | Required flag |
+| --- | --- | --- |
+| Remove your profile photo | **Account → My profile → Change avatar → Remove avatar** | `remove_avatar` |
+| Create a WhatsApp channel | **Channels & Calls → Following → Create channel** | `newsletter_management` |
+| Mute or unmute channel notifications | **Channels & Calls → Following → Newsletters** | `newsletter_management` |
+
+Check the account and device before confirming removal. WhatsApp may ask you to accept its channel terms in the mobile app before you can create a channel. Muting notifications leaves the channel in your list.
+
 ## GOWA v10.5.0
 
 Select a paired device. gowa-ui 1.18.0 reads the flags in `GET /app/info` and hides controls the server does not support. An older dashboard may lack the controls even after you update the server.
@@ -117,7 +133,8 @@ without the optional `voip` object. The phone button appears when `/app/info` re
 
 Select a logged-in device and open the dialer in the header, a direct chat,
 or **Channels & Calls → Calls**. Enter the international phone number, choose
-**Call** and allow microphone access. The call bar also lets you answer or
+**Voice** (**Call** on voice-only servers) and allow microphone access.
+The call bar also lets you answer or
 decline a ringing call, mute your microphone and hang up. You can move
 between pages while talking. Switching devices, refreshing the page or
 closing the tab ends your browser call.
@@ -125,6 +142,31 @@ closing the tab ends your browser call.
 The proxy must pass upgrades for both `/ws` and `/call/audio`. Set a trusted
 browser origin if you host the UI separately. Use a direct connection for the
 WhatsApp device because the voice relay uses UDP.
+
+### One-to-one video (experimental)
+
+The dialer offers **Video** when the server advertises `video_calls: true`
+alongside `voice_calls`. Use a browser with H.264 encoding and decoding through
+WebCodecs. If you use a reverse proxy, also forward WebSocket upgrades for
+`/call/video`.
+
+Choose **Video** to place a call or **Answer video** to accept an incoming
+video call. Allow camera and microphone access when prompted. You can
+**Decline** even when the browser cannot handle video. An incoming call
+never opens your camera automatically.
+
+Your preview stays local while the call rings. Once the connection starts,
+the dashboard sends H.264 at 640 × 360 and up to 15 frames per second.
+The dashboard automatically rotates incoming video using the orientation
+reported by the worker. This leaves your preview and outgoing video unchanged.
+Use **Maximize video** in the upper-right corner or double-click the remote
+video to fill the screen. Choose **Restore video** or press Escape to return.
+The call controls and your preview stay visible. If browser fullscreen is
+unavailable, the call fills the dashboard window instead.
+
+**Turn camera off** pauses the picture while audio continues. Use **Mute**
+to silence the microphone separately. **End call** releases both tracks.
+Recording on a video call saves audio only.
 
 ### Playback and recording
 

@@ -12,6 +12,8 @@ type GuardedConfig = InternalAxiosRequestConfig & { gowaConnectionId?: string | 
 function hasDeviceCredentials(data: unknown): boolean {
   if (!data || typeof data !== 'object') return false
   if ('webhook_secret' in data && data.webhook_secret) return true
+  // Chatwoot config saves; automatic inbox setup needs an administrator token.
+  if ('api_token' in data && typeof data.api_token === 'string' && data.api_token) return true
   if ('webhook_headers' in data && data.webhook_headers && Object.keys(data.webhook_headers).length)
     return true
   return 'proxy_url' in data && typeof data.proxy_url === 'string' && data.proxy_url.includes('@')

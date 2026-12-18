@@ -6,6 +6,7 @@ import { ActionCard } from '@/components/shared/action-card'
 import { PageHeader } from '@/components/shared/page-header'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { CallRejectForm } from '@/features/call/call-reject-form'
+import { CreateChannelForm } from '@/features/newsletter/create-channel-form'
 import { ChannelDirectory } from '@/features/newsletter/channel-directory'
 import { ChannelLookupForm } from '@/features/newsletter/channel-lookup-form'
 import { LiveUpdatesList } from '@/features/newsletter/live-updates'
@@ -25,12 +26,15 @@ const voiceStatus = {
 function VoiceControls() {
   const { data, refetch } = useAppInfo()
   const plugin = data?.voip
-  if (!plugin) return <CallButton label="New voice call" />
+  const label = data?.video_calls ? 'New call' : 'New voice call'
+  if (!plugin) return <CallButton label={label} />
   return (
     <div className="flex w-full flex-wrap items-center gap-3">
-      <CallButton label="New voice call" />
+      <CallButton label={label} />
       <span className="text-muted-foreground text-sm" role="status">
-        {voiceStatus[plugin.state] ?? voiceStatus.unavailable}
+        {plugin.available && data.video_calls
+          ? 'Voice and experimental video calls available'
+          : (voiceStatus[plugin.state] ?? voiceStatus.unavailable)}
         {plugin.available && plugin.version && ` · v${plugin.version}`}
       </span>
       {plugin.enabled &&
@@ -49,6 +53,7 @@ function VoiceControls() {
 
 export default function MiscPage() {
   const device = useSelectedDevice()
+  const canManage = useAppInfo().data?.newsletter_management
   const connectionId = useConnection((state) => state.connectionId)
 
   return (
@@ -77,15 +82,25 @@ export default function MiscPage() {
             </TabsTrigger>
           </TabsList>
           <TabsContent value="following" className="grid items-start gap-4 lg:grid-cols-[3fr_2fr]">
-            <ActionCard title="Newsletters" description="Channels this device follows.">
-              <NewsletterList />
+            <ActionCard title="Newsletters" description="Channels this device follows or owns.">
+              <NewsletterList manageDevice={canManage ? device : undefined} />
             </ActionCard>
-            <ActionCard
-              title="Live updates"
-              description="Counter subscriptions GOWA keeps renewing until stopped or restarted."
-            >
-              <LiveUpdatesList />
-            </ActionCard>
+            <div className="flex flex-col gap-4">
+              {canManage && (
+                <ActionCard
+                  title="Create channel"
+                  description="You may need to accept the channel terms in WhatsApp first."
+                >
+                  <CreateChannelForm deviceId={device} />
+                </ActionCard>
+              )}
+              <ActionCard
+                title="Live updates"
+                description="Counter subscriptions GOWA keeps renewing until stopped or restarted."
+              >
+                <LiveUpdatesList />
+              </ActionCard>
+            </div>
           </TabsContent>
           <TabsContent value="discover" className="grid items-start gap-4 lg:grid-cols-2">
             <ActionCard

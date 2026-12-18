@@ -2,10 +2,10 @@ import { b64encode, isRemoteInsecureHttp, toWebSocketUrl } from '@/lib/url'
 import { useConnection } from '@/stores/connection'
 import processor from './pcm-worklet.js?raw'
 
-export function audioUrl(deviceId: string, callId: string) {
+export function callSocketUrl(kind: 'audio' | 'video', deviceId: string, callId: string) {
   const { baseUrl, username, password } = useConnection.getState()
   if (!baseUrl || isRemoteInsecureHttp(baseUrl))
-    throw new Error('Voice calls require HTTPS or localhost.')
+    throw new Error('Calls require HTTPS or localhost.')
   return toWebSocketUrl(
     baseUrl,
     {
@@ -13,7 +13,7 @@ export function audioUrl(deviceId: string, callId: string) {
       call_id: callId,
       authorization: username && password ? b64encode(`${username}:${password}`) : '',
     },
-    'call/audio',
+    `call/${kind}`,
   )
 }
 
@@ -26,7 +26,7 @@ export class BrowserAudio {
   private closed = false
   private handshake?: number
 
-  async prepare() {
+  async prepare(camera?: MediaTrackConstraints) {
     const { baseUrl } = useConnection.getState()
     if (
       !window.isSecureContext ||
@@ -50,6 +50,7 @@ export class BrowserAudio {
     }
     if (this.closed) throw new Error('Call cancelled.')
     const stream = await navigator.mediaDevices.getUserMedia({
+      video: camera,
       audio: {
         channelCount: 1,
         echoCancellation: true,
@@ -62,19 +63,26 @@ export class BrowserAudio {
       throw new Error('Call cancelled.')
     }
     this.stream = stream
+    if (stream.getAudioTracks()[0]?.readyState !== 'live')
+      throw new Error('Microphone unavailable.')
+    if (camera && stream.getVideoTracks()[0]?.readyState !== 'live')
+      throw new Error('Camera unavailable.')
     this.node = new AudioWorkletNode(context, 'gowa-voice', {
       outputChannelCount: [1],
       channelCount: 1,
       channelCountMode: 'explicit',
     })
     context.createMediaStreamSource(stream).connect(this.node)
+    return stream.getVideoTracks()[0]
   }
 
   connect(deviceId: string, callId: string, token: string, onClose: (connected: boolean) => void) {
     const context = this.context
     const node = this.node
-    if (this.closed || !node || !context || !this.stream) throw new Error('Microphone unavailable.')
-    const socket = (this.socket = new WebSocket(audioUrl(deviceId, callId)))
+    const mic = this.stream?.getAudioTracks()[0]
+    if (this.closed || !node || !context || mic?.readyState !== 'live')
+      throw new Error('Microphone unavailable.')
+    const socket = (this.socket = new WebSocket(callSocketUrl('audio', deviceId, callId)))
     socket.binaryType = 'arraybuffer'
     let connected = false
     const stop = () => {
@@ -82,12 +90,17 @@ export class BrowserAudio {
       this.close()
       onClose(connected)
     }
-    this.stream.getAudioTracks()[0].onended = stop
+    mic.onended = stop
     node.onprocessorerror = stop
     this.handshake = window.setTimeout(stop, 10_000)
     socket.onclose = stop
-    socket.onopen = () => socket.send(token)
+    socket.onerror = stop
+    socket.onopen = () => {
+      socket.onopen = null
+      if (!this.closed) socket.send(token)
+    }
     socket.onmessage = ({ data }) => {
+      if (this.closed) return
       if (data === 'ready' && !connected) {
         window.clearTimeout(this.handshake)
         connected = true

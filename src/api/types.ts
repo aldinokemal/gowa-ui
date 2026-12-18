@@ -48,6 +48,8 @@ export interface AppInfo {
   scheduled_sends?: boolean
   blast_sends?: boolean
   profile_about?: boolean
+  remove_avatar?: boolean
+  newsletter_management?: boolean
   group_membership_settings?: boolean
   poll_vote?: boolean
   delete_chat?: boolean
@@ -74,6 +76,8 @@ export interface AppInfo {
   }
   /** Manual 1:1 calling with browser audio. */
   voice_calls?: boolean
+  /** Experimental 1:1 video with browser audio and H.264. */
+  video_calls?: boolean
   /** Optional playback and recording controls on a voice call. */
   call_media?: boolean
 }

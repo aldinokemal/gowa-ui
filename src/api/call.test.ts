@@ -1,6 +1,12 @@
 import type { InternalAxiosRequestConfig } from 'axios'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { answerVoiceCall, controlCallMedia, getCallRecording, startVoiceCall } from '@/api/call'
+import {
+  answerVoiceCall,
+  callStatus,
+  controlCallMedia,
+  getCallRecording,
+  startVoiceCall,
+} from '@/api/call'
 import { http } from '@/lib/http'
 
 describe('voice media controls', () => {
@@ -32,6 +38,35 @@ describe('voice media controls', () => {
       browser_audio: true,
       media_control: true,
     })
+  })
+  it('requests video explicitly together with browser audio for start and answer', async () => {
+    await startVoiceCall('desk/1', '15550000001', false, true)
+    expect(request.url).toBe('/call/start')
+    expect(request.headers['X-Device-Id']).toBe('desk%2F1')
+    expect(JSON.parse(request.data)).toEqual({
+      target: '15550000001',
+      browser_audio: true,
+      video: true,
+    })
+    await answerVoiceCall('desk/1', 'call1', true, true)
+    expect(request.url).toBe('/call/answer')
+    expect(JSON.parse(request.data)).toEqual({
+      call_id: 'call1',
+      browser_audio: true,
+      media_control: true,
+      video: true,
+    })
+  })
+  it('keeps the video flag and frame count without caching any grant', () => {
+    const status = {
+      state: 'active' as const,
+      call_id: 'call1',
+      video: true,
+      received_video_frames: 3,
+    }
+    expect(callStatus({ ...status, audio_token: 'a', media_token: 'm', video_token: 'v' })).toEqual(
+      status,
+    )
   })
   it('keeps the media token in headers for uploads, recording controls and downloads', async () => {
     const check = () => {

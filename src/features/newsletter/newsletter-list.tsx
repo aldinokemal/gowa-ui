@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Loader2, MessageSquareText } from 'lucide-react'
-import { unfollowNewsletter, type NewsletterMetadata } from '@/api/newsletter'
+import { setNewsletterMute, unfollowNewsletter, type NewsletterMetadata } from '@/api/newsletter'
 import { Button } from '@/components/ui/button'
 import { ListMore } from '@/components/shared/list-more'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -11,7 +11,7 @@ import { ChannelMessagesSheet } from '@/features/newsletter/channel-messages-she
 import { useFollowedNewsletters } from '@/features/newsletter/channel'
 import { ChannelSummary } from '@/features/newsletter/channel-summary'
 
-export function NewsletterList() {
+export function NewsletterList({ manageDevice }: { manageDevice?: string }) {
   const query = useFollowedNewsletters()
   const { rows: items, isLoading, error } = query
   const [openChannel, setOpenChannel] = useState<NewsletterMetadata | null>(null)
@@ -32,7 +32,12 @@ export function NewsletterList() {
       )}
       <ul className="flex flex-col divide-y">
         {items.map((item) => (
-          <FollowedChannel key={item.id} channel={item} onOpen={() => setOpenChannel(item)} />
+          <FollowedChannel
+            manageDevice={manageDevice}
+            key={item.id}
+            channel={item}
+            onOpen={() => setOpenChannel(item)}
+          />
         ))}
       </ul>
       <ListMore query={query} />
@@ -44,7 +49,15 @@ export function NewsletterList() {
   )
 }
 
-function FollowedChannel({ channel, onOpen }: { channel: NewsletterMetadata; onOpen: () => void }) {
+function FollowedChannel({
+  channel,
+  onOpen,
+  manageDevice,
+}: {
+  channel: NewsletterMetadata
+  onOpen: () => void
+  manageDevice?: string
+}) {
   const queryClient = useQueryClient()
   const unfollow = useActionMutation(unfollowNewsletter, {
     successMessage: 'Unfollowed newsletter',
@@ -54,11 +67,12 @@ function FollowedChannel({ channel, onOpen }: { channel: NewsletterMetadata; onO
   return (
     <li className="flex flex-wrap items-center justify-between gap-3 py-3">
       <ChannelSummary channel={channel} />
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Button variant="outline" size="sm" onClick={onOpen}>
           <MessageSquareText className="size-4" />
           Messages
         </Button>
+        {manageDevice && <ChannelNotifications channel={channel} deviceId={manageDevice} />}
         <Button
           variant="outline"
           size="sm"
@@ -70,5 +84,48 @@ function FollowedChannel({ channel, onOpen }: { channel: NewsletterMetadata; onO
         </Button>
       </div>
     </li>
+  )
+}
+
+function ChannelNotifications({
+  channel,
+  deviceId,
+}: {
+  channel: NewsletterMetadata
+  deviceId: string
+}) {
+  const queryClient = useQueryClient()
+  const update = useActionMutation(
+    (muted: boolean) => setNewsletterMute(channel.id, muted, deviceId),
+    {
+      successMessage: 'Channel notifications updated',
+      onSuccess: () => queryClient.invalidateQueries({ queryKey: ['newsletters', deviceId] }),
+    },
+  )
+  const mute = channel.viewer_metadata?.mute
+  // Without viewer metadata either action is valid. Don't infer a mute state.
+  return (
+    <>
+      {mute !== 'on' && (
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={update.isPending}
+          onClick={() => update.mutate(true)}
+        >
+          Mute
+        </Button>
+      )}
+      {mute !== 'off' && (
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={update.isPending}
+          onClick={() => update.mutate(false)}
+        >
+          Unmute
+        </Button>
+      )}
+    </>
   )
 }
