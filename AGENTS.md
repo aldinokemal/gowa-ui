@@ -24,6 +24,10 @@ Use the matching `/app/info` flags for `profile_about`, `group_membership_settin
 outside text statuses. An empty vote array withdraws a vote, so require an explicit
 withdrawal. Confirm the account and chat before deleting history.
 
+Show chat notification actions only with `chat_mute: true`. The chat list
+does not report mute state. Offer both mute and unmute. Zero seconds means
+permanent mute, and unmute sends only `{"muted":false}`.
+
 Only load WhatsApp labels and show their controls when `/app/info` returns
 `labels: true`. Chat `labels` are optional string IDs. Scope the catalog, filter
 and mutations to the current connection and device. Only `NONE`, `CUSTOM` and

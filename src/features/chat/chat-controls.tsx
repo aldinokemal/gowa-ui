@@ -1,8 +1,15 @@
 import { useAppInfo } from '@/hooks/use-app-info'
 import { useQueryClient } from '@tanstack/react-query'
-import { Archive, MoreVertical, Pin, Timer, Trash2 } from 'lucide-react'
+import { Archive, Bell, MoreVertical, Pin, Timer, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
-import { archiveChat, deleteChat, pinChat, setDisappearing, type ChatInfo } from '@/api/chat'
+import {
+  archiveChat,
+  deleteChat,
+  pinChat,
+  setChatMute,
+  setDisappearing,
+  type ChatInfo,
+} from '@/api/chat'
 import { deviceStatus } from '@/api/devices'
 import { pairedAccount } from '@/features/chat/device-scope'
 import { useDeviceStore } from '@/stores/device'
@@ -13,9 +20,20 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
+  DropdownMenuPortal,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { toApiError } from '@/lib/api-error'
+
+const MUTE_OPTIONS = [
+  { label: 'Mute for 8 hours', duration: 28_800 },
+  { label: 'Mute for 1 week', duration: 604_800 },
+  { label: 'Mute always', duration: 0 },
+  { label: 'Unmute', duration: 'unmute' },
+] as const
 
 const DISAPPEARING_OPTIONS: { label: string; seconds: number }[] = [
   { label: 'Off', seconds: 0 },
@@ -33,8 +51,8 @@ export function ChatControls({
   deviceId: string
   onDeleted: () => void
 }) {
-  const canDelete =
-    useAppInfo().data?.delete_chat &&
+  const { data: info } = useAppInfo()
+  const isConversation =
     /^([1-9][0-9]{0,14}@s\.whatsapp\.net|[0-9]+@lid|[0-9]+@g\.us|[0-9]+-[0-9]+@g\.us)$/.test(
       chat.jid,
     )
@@ -83,6 +101,30 @@ export function ChatControls({
         >
           <Archive className="size-4" /> {chat.archived ? 'Unarchive' : 'Archive'}
         </DropdownMenuItem>
+        {info?.chat_mute === true && isConversation && (
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger>
+              <Bell /> Notifications
+            </DropdownMenuSubTrigger>
+            <DropdownMenuPortal>
+              <DropdownMenuSubContent sideOffset={6}>
+                {MUTE_OPTIONS.map(({ label, duration }) => (
+                  <DropdownMenuItem
+                    key={duration}
+                    onSelect={() => {
+                      toast.promise(setChatMute(chat.jid, duration, deviceId), {
+                        success: duration === 'unmute' ? 'Chat unmuted' : 'Chat muted',
+                        error: (error) => toApiError(error).message,
+                      })
+                    }}
+                  >
+                    {label}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuSubContent>
+            </DropdownMenuPortal>
+          </DropdownMenuSub>
+        )}
         <DropdownMenuSeparator />
         <DropdownMenuLabel className="flex items-center gap-2">
           <Timer className="size-4" /> Disappearing
@@ -99,7 +141,7 @@ export function ChatControls({
             {option.label}
           </DropdownMenuItem>
         ))}
-        {canDelete && (
+        {info?.delete_chat && isConversation && (
           <>
             <DropdownMenuSeparator />
             <DropdownMenuItem

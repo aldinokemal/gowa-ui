@@ -1,5 +1,13 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { createLabel, deleteLabel, labelChat, listChats, listLabels, updateLabel } from '@/api/chat'
+import {
+  createLabel,
+  deleteLabel,
+  labelChat,
+  listChats,
+  listLabels,
+  setChatMute,
+  updateLabel,
+} from '@/api/chat'
 import { http } from '@/lib/http'
 
 const device = 'sales + support'
@@ -40,4 +48,18 @@ it.each([true, false])('sends explicit labeled=%s for the selected chat', async 
     { label_id: '7', labeled },
     { headers },
   )
+})
+
+it('distinguishes permanent mute from unmute and pins requests to the selected device', async () => {
+  const post = vi.spyOn(http, 'post').mockResolvedValue({ data: {} })
+  await setChatMute('123@g.us', 28_800, device)
+  await setChatMute('123@lid', 604_800, device)
+  await setChatMute('123@s.whatsapp.net', 0, device)
+  await setChatMute('123@s.whatsapp.net', 'unmute', device)
+  expect(post.mock.calls).toEqual([
+    ['/chat/123%40g.us/mute', { muted: true, duration_seconds: 28800 }, { headers }],
+    ['/chat/123%40lid/mute', { muted: true, duration_seconds: 604800 }, { headers }],
+    ['/chat/123%40s.whatsapp.net/mute', { muted: true, duration_seconds: 0 }, { headers }],
+    ['/chat/123%40s.whatsapp.net/mute', { muted: false }, { headers }],
+  ])
 })

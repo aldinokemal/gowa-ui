@@ -52,6 +52,7 @@ export interface AppInfo {
   newsletter_management?: boolean
   group_membership_settings?: boolean
   poll_vote?: boolean
+  chat_mute?: boolean
   delete_chat?: boolean
   labels?: boolean
   status_styling?: boolean

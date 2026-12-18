@@ -43,6 +43,12 @@ Select a paired device. The dashboard shows these actions when `GET /app/info` r
 
 Check the account and device before confirming removal. WhatsApp may ask you to accept its channel terms in the mobile app before you can create a channel. Muting notifications leaves the channel in your list.
 
+## Chat notifications
+
+When `/app/info` reports `chat_mute: true`, open a direct or group conversation
+and choose **Chat actions → Notifications**. Mute for 8 hours, 1 week or always.
+Choose **Unmute** to turn notifications back on.
+
 ## Chat labels
 
 When `/app/info` reports `labels: true`, open **Chats → Manage** to create,
