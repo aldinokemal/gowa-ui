@@ -99,6 +99,18 @@ export function pinChat(chatJid: string, pinned: boolean) {
   return results(http.post(`/chat/${enc(chatJid)}/pin`, { pinned }))
 }
 
+export function setChatMute(
+  chatJid: string,
+  duration: 0 | 28_800 | 604_800 | 'unmute',
+  deviceId: string,
+) {
+  const body =
+    duration === 'unmute' ? { muted: false } : { muted: true, duration_seconds: duration }
+  return results(
+    http.post(`/chat/${enc(chatJid)}/mute`, body, { headers: deviceHeaders(deviceId) }),
+  )
+}
+
 export function archiveChat(chatJid: string, archived: boolean) {
   return results(http.post(`/chat/${enc(chatJid)}/archive`, { archived }))
 }
