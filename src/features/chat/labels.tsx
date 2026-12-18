@@ -35,6 +35,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { cacheLabelAssignment } from '@/features/chat/device-scope'
+import { useConnection } from '@/stores/connection'
 import { toApiError } from '@/lib/api-error'
 
 // The API stores a palette index. These swatches are dashboard previews.
@@ -105,10 +107,14 @@ export function ChatLabelMenu({
   labels: ChatLabel[]
 }) {
   const client = useQueryClient()
+  const connectionId = useConnection((state) => state.connectionId)
   const toggle = useMutation({
     mutationFn: (label: ChatLabel) =>
       labelChat(deviceId, chat.jid, label.id, !chat.labels?.includes(label.id)),
-    onSuccess: () => refreshChats(client, deviceId),
+    onSuccess: (assignment) => {
+      cacheLabelAssignment(client, deviceId, connectionId, assignment)
+      return refreshChats(client, deviceId)
+    },
     onError: (error) => toast.error(toApiError(error).message),
   })
   const choices = labels.filter((label) => ['CUSTOM', 'NONE', 'PREDEFINED'].includes(label.type))
@@ -148,6 +154,17 @@ export function ChatLabelMenu({
   )
 }
 
+interface LabelDraft {
+  original?: ChatLabel
+  name: string
+  color: number
+}
+
+function changedName({ original, name }: LabelDraft) {
+  const trimmed = name.trim()
+  return name === original?.name || trimmed === original?.name ? undefined : trimmed
+}
+
 interface LabelToolsProps {
   deviceId: string
   labels: ChatLabel[]
@@ -157,14 +174,14 @@ interface LabelToolsProps {
 
 export function LabelTools({ deviceId, labels, value, onChange }: LabelToolsProps) {
   const client = useQueryClient()
-  const [editing, setEditing] = useState<ChatLabel | null>(null)
+  const [editing, setEditing] = useState<LabelDraft | null>(null)
   const save = useMutation({
-    mutationFn: async (draft: ChatLabel) => {
-      if (!draft.id) return createLabel(deviceId, { name: draft.name.trim(), color: draft.color })
-      const original = labels.find((label) => label.id === draft.id)
-      return updateLabel(deviceId, draft.id, {
-        name: draft.name === original?.name ? undefined : draft.name.trim(),
-        color: draft.color === original?.color ? undefined : draft.color,
+    mutationFn: (draft: LabelDraft) => {
+      const { original, name, color } = draft
+      if (!original) return createLabel(deviceId, { name: name.trim(), color })
+      return updateLabel(deviceId, original.id, {
+        name: changedName(draft),
+        color: color === original.color ? undefined : color,
       })
     },
     onSuccess: async () => {
@@ -185,7 +202,7 @@ export function LabelTools({ deviceId, labels, value, onChange }: LabelToolsProp
     onError: (error) => toast.error(toApiError(error).message),
   })
   const busy = save.isPending || remove.isPending
-  const original = labels.find((label) => label.id === editing?.id)
+  const original = editing?.original
   return (
     <div className="flex items-center gap-2">
       <Select
@@ -220,7 +237,7 @@ export function LabelTools({ deviceId, labels, value, onChange }: LabelToolsProp
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
-              {editing ? (editing.id ? 'Edit label' : 'New label') : 'Manage labels'}
+              {editing ? (original ? 'Edit label' : 'New label') : 'Manage labels'}
             </DialogTitle>
             <DialogDescription className="break-all">
               WhatsApp labels for {deviceId}
@@ -238,13 +255,14 @@ export function LabelTools({ deviceId, labels, value, onChange }: LabelToolsProp
                 Label name
                 <Input
                   autoFocus
+                  disabled={busy}
                   value={editing.name}
                   onChange={(e) => {
                     setEditing({ ...editing, name: e.target.value })
                   }}
                 />
               </label>
-              <fieldset>
+              <fieldset disabled={busy}>
                 <legend className="mb-2 font-medium">Color · {editing.color}</legend>
                 <div className="grid grid-cols-10 gap-y-2">
                   {colors.map((color, index) => (
@@ -277,7 +295,9 @@ export function LabelTools({ deviceId, labels, value, onChange }: LabelToolsProp
                   disabled={
                     busy ||
                     !editing.name.trim() ||
-                    (original?.name === editing.name.trim() && original.color === editing.color)
+                    (original &&
+                      changedName(editing) === undefined &&
+                      original.color === editing.color)
                   }
                 >
                   Save label
@@ -297,7 +317,7 @@ export function LabelTools({ deviceId, labels, value, onChange }: LabelToolsProp
                       aria-label={`Edit ${label.name}`}
                       disabled={busy}
                       onClick={() => {
-                        setEditing(label)
+                        setEditing({ original: label, name: label.name, color: label.color })
                       }}
                     >
                       <Pencil />
@@ -324,7 +344,7 @@ export function LabelTools({ deviceId, labels, value, onChange }: LabelToolsProp
               <Button
                 disabled={busy}
                 onClick={() => {
-                  setEditing({ id: '', name: '', color: 0, type: 'NONE' })
+                  setEditing({ name: '', color: 0 })
                 }}
               >
                 <Plus />

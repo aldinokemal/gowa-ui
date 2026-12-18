@@ -209,7 +209,9 @@ export function MessageView({
           <p className="text-muted-foreground truncate font-mono text-xs">{resolvedChat.jid}</p>
         </div>
         <div className="flex items-center gap-1">
-          {labels && <ChatLabelMenu labels={labels} chat={resolvedChat} deviceId={deviceId} />}
+          {labels && responseChat?.jid === chat.jid && (
+            <ChatLabelMenu labels={labels} chat={responseChat} deviceId={deviceId} />
+          )}
           <CallButton target={resolvedChat.jid} />
           <ChatControls chat={resolvedChat} deviceId={deviceId} onDeleted={onDeleted} />
         </div>

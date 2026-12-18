@@ -1,4 +1,5 @@
-import type { ChatInfo } from '@/api/chat'
+import type { QueryClient } from '@tanstack/react-query'
+import type { ChatInfo, labelChat } from '@/api/chat'
 import type { DeviceStatus } from '@/api/types'
 
 export interface ChatListFilters {
@@ -34,6 +35,32 @@ export function chatMessagesQueryKey(
   connectionId: string | null,
 ) {
   return ['chat-messages', deviceId, chatJid, filters, connectionId] as const
+}
+
+// The POST is authoritative even when a subsequent list or message read fails.
+export function cacheLabelAssignment(
+  client: QueryClient,
+  deviceId: string,
+  connectionId: string | null,
+  { chat_jid, label_id, labeled }: Awaited<ReturnType<typeof labelChat>>,
+) {
+  const update = (chat: ChatInfo) => {
+    if (chat.jid !== chat_jid) return chat
+    const labels = new Set(chat.labels)
+    if (labeled) labels.add(label_id)
+    else labels.delete(label_id)
+    return { ...chat, labels: [...labels] }
+  }
+
+  // Match every filter and page for this connection, keeping other devices intact.
+  client.setQueriesData<{ data: ChatInfo[] }>(
+    { queryKey: ['chats', deviceId, {}, connectionId] },
+    (page) => page && { ...page, data: page.data.map(update) },
+  )
+  client.setQueriesData<{ chat_info: ChatInfo }>(
+    { queryKey: ['chat-messages', deviceId, chat_jid, {}, connectionId] },
+    (page) => page && { ...page, chat_info: update(page.chat_info) },
+  )
 }
 
 export function messageMediaQueryKey(

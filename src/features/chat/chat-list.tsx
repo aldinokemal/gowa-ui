@@ -34,6 +34,11 @@ export function ChatList({
   const [offset, setOffset] = useState(0)
   const [selectedLabel, setSelectedLabel] = useState('')
   const labelId = labels?.some((label) => label.id === selectedLabel) ? selectedLabel : undefined
+  // A catalog refresh can remove the active filter without a user selection.
+  if (selectedLabel && !labelId) {
+    setSelectedLabel('')
+    setOffset(0)
+  }
   const filters = { search, hasMedia, offset, labelId }
 
   const query = useQuery({
