@@ -139,6 +139,11 @@ function ChatwootForm({
     onSuccess: (saved) => {
       toast.success(savedMessage(device.id, saved))
       queryClient.setQueryData(scopedQueryKey(queryKey, connectionId), saved)
+      // Moving an existing config can assign a different inbox without remounting the form.
+      if (saved.inbox_created !== undefined) {
+        setSetup(initialInboxSetup(saved))
+        setInboxName('')
+      }
       setToken('')
       setSecret('')
       setRemoveSecret(false)
@@ -195,9 +200,10 @@ function ChatwootForm({
                 type="number"
                 min={1}
                 value={setup.inboxId}
-                onChange={(event) =>
-                  setSetup((current) => editInboxId(current, event.target.value))
-                }
+                onChange={(event) => {
+                  const inboxId = event.target.value
+                  setSetup((current) => editInboxId(current, inboxId))
+                }}
                 required
               />
             </div>
@@ -235,7 +241,9 @@ function ChatwootForm({
               id="chatwoot-inbox-name"
               placeholder={defaultInboxName(device)}
               value={inboxName}
-              onChange={(event) => setInboxName(event.target.value)}
+              onChange={(event) => {
+                setInboxName(event.target.value)
+              }}
             />
           </div>
         )}
