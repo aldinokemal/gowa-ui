@@ -48,6 +48,7 @@ export interface AppInfo {
   group_membership_settings?: boolean
   poll_vote?: boolean
   delete_chat?: boolean
+  labels?: boolean
   status_styling?: boolean
   custom_link_preview?: boolean
   /** v10: devices accept their own proxy. v9 silently drops proxy_url. */

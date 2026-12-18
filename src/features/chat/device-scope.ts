@@ -4,6 +4,7 @@ import type { DeviceStatus } from '@/api/types'
 export interface ChatListFilters {
   search: string
   hasMedia: boolean
+  labelId?: string
   offset: number
 }
 

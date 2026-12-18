@@ -1,5 +1,6 @@
 import type { Pagination } from '@/api/types'
 import { http, results } from '@/lib/http'
+import { listPage } from '@/lib/list-page'
 
 export interface ChatInfo {
   jid: string
@@ -9,6 +10,14 @@ export interface ChatInfo {
   created_at: string
   updated_at: string
   archived: boolean
+  labels?: string[]
+}
+
+export interface ChatLabel {
+  id: string
+  name: string
+  color: number
+  type: string
 }
 
 export interface ReactionInfo {
@@ -41,6 +50,7 @@ export interface ListChatsParams {
   offset?: number
   search?: string
   has_media?: boolean
+  label_id?: string
 }
 
 export interface ChatMessagesParams {
@@ -55,11 +65,15 @@ export interface ChatMessagesParams {
 
 const enc = encodeURIComponent
 
+function deviceHeaders(deviceId: string) {
+  return { 'X-Device-Id': enc(deviceId) }
+}
+
 export function listChats(params: ListChatsParams, deviceId: string) {
   return results<{ data: ChatInfo[]; pagination: Pagination }>(
     http.get('/chats', {
       params,
-      headers: { 'X-Device-Id': encodeURIComponent(deviceId) },
+      headers: deviceHeaders(deviceId),
     }),
   )
 }
@@ -68,7 +82,7 @@ export function getChatMessages(chatJid: string, params: ChatMessagesParams, dev
   return results<{ data: MessageInfo[]; pagination: Pagination; chat_info: ChatInfo }>(
     http.get(`/chat/${enc(chatJid)}/messages`, {
       params,
-      headers: { 'X-Device-Id': encodeURIComponent(deviceId) },
+      headers: deviceHeaders(deviceId),
     }),
   )
 }
@@ -76,7 +90,7 @@ export function getChatMessages(chatJid: string, params: ChatMessagesParams, dev
 export function deleteChat(chatJid: string, deviceId: string) {
   return results(
     http.post(`/chat/${enc(chatJid)}/delete`, undefined, {
-      headers: { 'X-Device-Id': enc(deviceId) },
+      headers: deviceHeaders(deviceId),
     }),
   )
 }
@@ -96,4 +110,35 @@ export function requestChatHistory(chatJid: string, count: number) {
 
 export function setDisappearing(chatJid: string, timer_seconds: number) {
   return results(http.post(`/chat/${enc(chatJid)}/disappearing`, { timer_seconds }))
+}
+
+export async function listLabels(deviceId: string, offset: number) {
+  const page = await results<{ data: ChatLabel[]; pagination: Pagination }>(
+    http.get('/labels', { params: { limit: 100, offset }, headers: deviceHeaders(deviceId) }),
+  )
+  return listPage(page.data, page.pagination)
+}
+
+export function createLabel(deviceId: string, body: { name: string; color: number }) {
+  return results<ChatLabel>(http.post('/labels', body, { headers: deviceHeaders(deviceId) }))
+}
+
+export function updateLabel(deviceId: string, id: string, body: { name?: string; color?: number }) {
+  return results<ChatLabel>(
+    http.patch(`/labels/${enc(id)}`, body, { headers: deviceHeaders(deviceId) }),
+  )
+}
+
+export async function deleteLabel(deviceId: string, id: string) {
+  await http.delete(`/labels/${enc(id)}`, { headers: deviceHeaders(deviceId) })
+}
+
+export function labelChat(deviceId: string, chatJid: string, labelId: string, labeled: boolean) {
+  return results<{ chat_jid: string; label_id: string; labeled: boolean }>(
+    http.post(
+      `/chat/${enc(chatJid)}/label`,
+      { label_id: labelId, labeled },
+      { headers: deviceHeaders(deviceId) },
+    ),
+  )
 }

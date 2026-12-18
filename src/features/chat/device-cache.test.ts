@@ -46,6 +46,13 @@ describe('device-scoped chat query caching', () => {
     ])
   })
 
+  it('keeps filtered chats separate from all chats and other labels', () => {
+    const filters = { search: '', hasMedia: false, offset: 0 }
+    const key = (labelId?: string) => chatListQueryKey('a', { ...filters, labelId }, 'server')
+    expect(key('1')).not.toEqual(key())
+    expect(key('1')).not.toEqual(key('2'))
+  })
+
   it('does not reuse chat messages from another device', async () => {
     const filters = { search: '', mediaOnly: false, offset: 0 }
 

@@ -43,6 +43,17 @@ Select a paired device. The dashboard shows these actions when `GET /app/info` r
 
 Check the account and device before confirming removal. WhatsApp may ask you to accept its channel terms in the mobile app before you can create a channel. Muting notifications leaves the channel in your list.
 
+## Chat labels
+
+When `/app/info` reports `labels: true`, open **Chats → Manage** to create,
+rename, recolor or delete a WhatsApp label. Deletion removes the label from
+all chats on the selected account. To remove it from just one conversation,
+open the chat and uncheck it in **Chat labels** beside the chat actions.
+
+The chat list shows label badges. Choose a label from **All labels** to
+combine it with search and the media filter. Older servers keep the usual
+chat list without label controls or requests.
+
 ## GOWA v10.5.0
 
 Select a paired device. gowa-ui 1.18.0 reads the flags in `GET /app/info` and hides controls the server does not support. An older dashboard may lack the controls even after you update the server.
