@@ -1,6 +1,7 @@
 import { QueryClient } from '@tanstack/react-query'
 import { describe, expect, it } from 'vitest'
 import {
+  cacheLabelAssignment,
   chatListQueryKey,
   chatMessagesQueryKey,
   messageMediaQueryKey,
@@ -44,6 +45,50 @@ describe('device-scoped chat query caching', () => {
       [{ name: 'Device B recent contact' }],
       [{ name: 'Device B older contact' }],
     ])
+  })
+
+  it('keeps filtered chats separate from all chats and other labels', () => {
+    const filters = { search: '', hasMedia: false, offset: 0 }
+    const key = (labelId?: string) => chatListQueryKey('a', { ...filters, labelId }, 'server')
+    expect(key('1')).not.toEqual(key())
+    expect(key('1')).not.toEqual(key('2'))
+  })
+
+  it('retains accepted label changes in both caches if refreshing fails', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const chat = { jid: '123@lid', labels: ['1'] }
+    const other = { jid: '456@lid' }
+    const list = (device: string, connection: string) =>
+      chatListQueryKey(device, { search: '', hasMedia: false, offset: 25 }, connection)
+    const current = list('a', 'server')
+    const sibling = list('b', 'server')
+    const remote = list('a', 'other')
+    const messages = chatMessagesQueryKey(
+      'a',
+      chat.jid,
+      { search: '', mediaOnly: false, offset: 0 },
+      'server',
+    )
+    for (const key of [current, sibling, remote]) client.setQueryData(key, { data: [chat, other] })
+    client.setQueryData(messages, { chat_info: chat })
+    for (const labeled of [true, false]) {
+      cacheLabelAssignment(client, 'a', 'server', { chat_jid: chat.jid, label_id: '2', labeled })
+      for (const queryKey of [current, messages]) {
+        await expect(
+          client.fetchQuery({
+            queryKey,
+            queryFn: async () => {
+              throw new Error('offline')
+            },
+          }),
+        ).rejects.toThrow('offline')
+      }
+      const updated = { ...chat, labels: labeled ? ['1', '2'] : ['1'] }
+      expect(client.getQueryData(current)).toEqual({ data: [updated, other] })
+      expect(client.getQueryData(messages)).toEqual({ chat_info: updated })
+      expect(client.getQueryData(sibling)).toEqual({ data: [chat, other] })
+      expect(client.getQueryData(remote)).toEqual({ data: [chat, other] })
+    }
   })
 
   it('does not reuse chat messages from another device', async () => {

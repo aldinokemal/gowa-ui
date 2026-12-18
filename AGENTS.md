@@ -24,6 +24,11 @@ Use the matching `/app/info` flags for `profile_about`, `group_membership_settin
 outside text statuses. An empty vote array withdraws a vote, so require an explicit
 withdrawal. Confirm the account and chat before deleting history.
 
+Only load WhatsApp labels and show their controls when `/app/info` returns
+`labels: true`. Chat `labels` are optional string IDs. Scope the catalog, filter
+and mutations to the current connection and device. Only `NONE`, `CUSTOM` and
+`PREDEFINED` support chat assignment. The server enforces immutable labels.
+
 Gate avatar deletion on `remove_avatar` and channel creation and notification
 controls on `newsletter_management`. Confirm the paired account before removing
 its photo. Channel `viewer_metadata` can be null. When `mute` is missing,

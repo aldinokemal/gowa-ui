@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Loader2, Search } from 'lucide-react'
-import { listChats, type ChatInfo } from '@/api/chat'
+import { LabelBadges, LabelTools } from '@/features/chat/labels'
+import { listChats, type ChatInfo, type ChatLabel } from '@/api/chat'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { ScrollArea } from '@/components/ui/scroll-area'
@@ -19,9 +20,11 @@ const PAGE_SIZE = 25
 export function ChatList({
   deviceId,
   selectedJid,
+  labels,
   onSelect,
 }: {
   deviceId: string
+  labels?: ChatLabel[]
   selectedJid: string | null
   onSelect: (chat: ChatInfo) => void
 }) {
@@ -29,7 +32,14 @@ export function ChatList({
   const [search, setSearch] = useState('')
   const [hasMedia, setHasMedia] = useState(false)
   const [offset, setOffset] = useState(0)
-  const filters = { search, hasMedia, offset }
+  const [selectedLabel, setSelectedLabel] = useState('')
+  const labelId = labels?.some((label) => label.id === selectedLabel) ? selectedLabel : undefined
+  // A catalog refresh can remove the active filter without a user selection.
+  if (selectedLabel && !labelId) {
+    setSelectedLabel('')
+    setOffset(0)
+  }
+  const filters = { search, hasMedia, offset, labelId }
 
   const query = useQuery({
     queryKey: chatListQueryKey(deviceId, filters, connectionId),
@@ -37,6 +47,7 @@ export function ChatList({
       listChats(
         {
           search: search || undefined,
+          label_id: labelId,
           has_media: hasMedia || undefined,
           limit: PAGE_SIZE,
           offset,
@@ -66,6 +77,17 @@ export function ChatList({
             }}
           />
         </div>
+        {labels && (
+          <LabelTools
+            labels={labels}
+            deviceId={deviceId}
+            value={labelId ?? ''}
+            onChange={(id) => {
+              setSelectedLabel(id)
+              setOffset(0)
+            }}
+          />
+        )}
         <label className="text-muted-foreground flex items-center gap-2 text-sm">
           <Switch
             checked={hasMedia}
@@ -114,6 +136,7 @@ export function ChatList({
                         ? chat.jid
                         : formatDate(chat.last_message_time)}
                     </span>
+                    {labels && <LabelBadges labels={labels} chat={chat} />}
                   </span>
                 </button>
               </li>

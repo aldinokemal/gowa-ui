@@ -2,10 +2,17 @@ import { CallButton } from '@/features/call/voice-phone'
 import { useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { History, Loader2, Send } from 'lucide-react'
-import { getChatMessages, requestChatHistory, type ChatInfo, type MessageInfo } from '@/api/chat'
+import {
+  getChatMessages,
+  requestChatHistory,
+  type ChatInfo,
+  type ChatLabel,
+  type MessageInfo,
+} from '@/api/chat'
 import { sendText } from '@/api/send'
 import { FormattedText } from '@/features/chat/formatted-text'
 import { MessageMedia } from '@/features/chat/message-media'
+import { ChatLabelMenu } from '@/features/chat/labels'
 import { ChatControls } from '@/features/chat/chat-controls'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -103,10 +110,12 @@ function MessageBubble({
 
 export function MessageView({
   chat,
+  labels,
   deviceId,
   onDeleted,
 }: {
   chat: ChatInfo
+  labels?: ChatLabel[]
   deviceId: string
   onDeleted: () => void
 }) {
@@ -200,6 +209,9 @@ export function MessageView({
           <p className="text-muted-foreground truncate font-mono text-xs">{resolvedChat.jid}</p>
         </div>
         <div className="flex items-center gap-1">
+          {labels && responseChat?.jid === chat.jid && (
+            <ChatLabelMenu labels={labels} chat={responseChat} deviceId={deviceId} />
+          )}
           <CallButton target={resolvedChat.jid} />
           <ChatControls chat={resolvedChat} deviceId={deviceId} onDeleted={onDeleted} />
         </div>
