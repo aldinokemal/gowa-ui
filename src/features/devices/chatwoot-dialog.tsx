@@ -168,7 +168,7 @@ function ChatwootForm({
 
   return (
     <>
-      <form className="flex flex-col gap-4" onSubmit={onSubmit}>
+      <form className="flex flex-col gap-4" onSubmit={onSubmit} inert={busy} aria-busy={busy}>
         {existing && <WebhookUrl config={existing} />}
         <div className="flex flex-col gap-2">
           <Label htmlFor="chatwoot-url">Chatwoot URL</Label>
