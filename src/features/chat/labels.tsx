@@ -136,7 +136,9 @@ export function ChatLabelMenu({
           <DropdownMenuCheckboxItem
             key={label.id}
             checked={chat.labels?.includes(label.id) ?? false}
-            onCheckedChange={() => toggle.mutate(label)}
+            onCheckedChange={() => {
+              toggle.mutate(label)
+            }}
           >
             <LabelName label={label} />
           </DropdownMenuCheckboxItem>
@@ -186,7 +188,12 @@ export function LabelTools({ deviceId, labels, value, onChange }: LabelToolsProp
   const original = labels.find((label) => label.id === editing?.id)
   return (
     <div className="flex items-center gap-2">
-      <Select value={value || 'all'} onValueChange={(id) => onChange(id === 'all' ? '' : id)}>
+      <Select
+        value={value || 'all'}
+        onValueChange={(id) => {
+          onChange(id === 'all' ? '' : id)
+        }}
+      >
         <SelectTrigger className="min-w-0 flex-1" aria-label="Filter by label">
           <SelectValue />
         </SelectTrigger>
@@ -199,7 +206,11 @@ export function LabelTools({ deviceId, labels, value, onChange }: LabelToolsProp
           ))}
         </SelectContent>
       </Select>
-      <Dialog onOpenChange={() => setEditing(null)}>
+      <Dialog
+        onOpenChange={() => {
+          setEditing(null)
+        }}
+      >
         <DialogTrigger asChild>
           <Button variant="outline" aria-label="Manage labels" title="Manage labels">
             <Tags />
@@ -228,7 +239,9 @@ export function LabelTools({ deviceId, labels, value, onChange }: LabelToolsProp
                 <Input
                   autoFocus
                   value={editing.name}
-                  onChange={(e) => setEditing({ ...editing, name: e.target.value })}
+                  onChange={(e) => {
+                    setEditing({ ...editing, name: e.target.value })
+                  }}
                 />
               </label>
               <fieldset>
@@ -242,7 +255,9 @@ export function LabelTools({ deviceId, labels, value, onChange }: LabelToolsProp
                       aria-label={`Color ${index}`}
                       aria-pressed={editing.color === index}
                       style={{ backgroundColor: color }}
-                      onClick={() => setEditing({ ...editing, color: index })}
+                      onClick={() => {
+                        setEditing({ ...editing, color: index })
+                      }}
                     />
                   ))}
                 </div>
@@ -251,7 +266,9 @@ export function LabelTools({ deviceId, labels, value, onChange }: LabelToolsProp
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={() => setEditing(null)}
+                  onClick={() => {
+                    setEditing(null)
+                  }}
                   disabled={busy}
                 >
                   Cancel
@@ -279,7 +296,9 @@ export function LabelTools({ deviceId, labels, value, onChange }: LabelToolsProp
                       size="icon"
                       aria-label={`Edit ${label.name}`}
                       disabled={busy}
-                      onClick={() => setEditing(label)}
+                      onClick={() => {
+                        setEditing(label)
+                      }}
                     >
                       <Pencil />
                     </Button>
@@ -304,7 +323,9 @@ export function LabelTools({ deviceId, labels, value, onChange }: LabelToolsProp
               </ul>
               <Button
                 disabled={busy}
-                onClick={() => setEditing({ id: '', name: '', color: 0, type: 'NONE' })}
+                onClick={() => {
+                  setEditing({ id: '', name: '', color: 0, type: 'NONE' })
+                }}
               >
                 <Plus />
                 New label
