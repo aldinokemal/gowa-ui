@@ -28,7 +28,9 @@ Show chat notification actions only with `chat_mute: true`. The chat list
 does not report mute state. Offer both mute and unmute. Zero seconds means
 permanent mute, and unmute sends only `{"muted":false}`.
 
-Only load WhatsApp labels and show their controls when `/app/info` returns
+Request `include_labels=true` on both chat lists and message pages so
+`chat_info` retains the chat's label IDs. Older servers ignore the option.
+Only load the label catalog and show controls when `/app/info` returns
 `labels: true`. Chat `labels` are optional string IDs. Scope the catalog, filter
 and mutations to the current connection and device. Only `NONE`, `CUSTOM` and
 `PREDEFINED` support chat assignment. The server enforces immutable labels.

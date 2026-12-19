@@ -57,8 +57,9 @@ all chats on the selected account. To remove it from just one conversation,
 open the chat and uncheck it in **Chat labels** beside the chat actions.
 
 The chat list shows label badges. Choose a label from **All labels** to
-combine it with search and the media filter. Older servers keep the usual
-chat list without label controls or requests.
+combine it with search and the media filter. Chat lists and message pages
+request label IDs with `include_labels=true`. Older servers ignore this
+option, and the dashboard skips the label catalog and controls.
 
 ## GOWA v10.5.0
 
