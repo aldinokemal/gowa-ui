@@ -72,7 +72,7 @@ function deviceHeaders(deviceId: string) {
 export function listChats(params: ListChatsParams, deviceId: string) {
   return results<{ data: ChatInfo[]; pagination: Pagination }>(
     http.get('/chats', {
-      params,
+      params: { ...params, include_labels: true },
       headers: deviceHeaders(deviceId),
     }),
   )
@@ -81,7 +81,7 @@ export function listChats(params: ListChatsParams, deviceId: string) {
 export function getChatMessages(chatJid: string, params: ChatMessagesParams, deviceId: string) {
   return results<{ data: MessageInfo[]; pagination: Pagination; chat_info: ChatInfo }>(
     http.get(`/chat/${enc(chatJid)}/messages`, {
-      params,
+      params: { ...params, include_labels: true },
       headers: deviceHeaders(deviceId),
     }),
   )

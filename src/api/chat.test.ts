@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import {
   createLabel,
   deleteLabel,
+  getChatMessages,
   labelChat,
   listChats,
   listLabels,
@@ -24,7 +25,22 @@ it('pages labels and combines the label filter with existing chat filters on the
 
   const params = { label_id: label.id, search: 'Team', has_media: true, offset: 25 }
   await listChats(params, device)
-  expect(get).toHaveBeenCalledWith('/chats', { params, headers })
+  expect(get).toHaveBeenCalledWith('/chats', {
+    params: { ...params, include_labels: true },
+    headers,
+  })
+})
+
+it('requests label IDs on unfiltered chats and their message pages', async () => {
+  const get = vi.spyOn(http, 'get').mockResolvedValue({ data: { results: {} } })
+  await listChats({}, device)
+  await getChatMessages('123@lid', { offset: 30, is_from_me: false }, device)
+
+  expect(get).toHaveBeenCalledWith('/chats', { params: { include_labels: true }, headers })
+  expect(get).toHaveBeenCalledWith('/chat/123%40lid/messages', {
+    params: { offset: 30, is_from_me: false, include_labels: true },
+    headers,
+  })
 })
 
 it('pins label management to the device and preserves a color-only change to zero', async () => {
