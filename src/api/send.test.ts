@@ -48,7 +48,7 @@ describe('video notes', () => {
   }
 
   it('omits the note flag for regular videos', () => {
-    expect(Object.fromEntries(formFields(videoRequest(video).form!))).toEqual({
+    expect(Object.fromEntries(formFields(videoRequest(video).form ?? {}))).toEqual({
       phone: video.phone,
       video_url: video.fileUrl,
       caption: video.caption,
@@ -66,7 +66,7 @@ describe('video notes', () => {
       timezone: 'UTC',
     })
     expect(request.path).toBe('/send/video')
-    expect(Object.fromEntries(formFields(request.form!))).toEqual({
+    expect(Object.fromEntries(formFields(request.form ?? {}))).toEqual({
       phone: video.phone,
       video_url: video.fileUrl,
       as_note: true,
