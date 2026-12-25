@@ -143,6 +143,7 @@ export type VideoPayload = MediaPayload & {
   compress?: boolean
   quality?: MediaQuality
   gif_playback?: boolean
+  as_note?: boolean
 }
 
 export function videoRequest(p: VideoPayload): ApiRequest {
@@ -152,13 +153,17 @@ export function videoRequest(p: VideoPayload): ApiRequest {
     form: withSchedule(
       {
         phone: p.phone,
-        caption: p.caption,
         video: p.file,
         video_url: p.fileUrl,
-        view_once: p.view_once,
-        allow_reshare: p.allow_reshare,
+        ...(p.as_note
+          ? { as_note: true }
+          : {
+              caption: p.caption,
+              view_once: p.view_once,
+              allow_reshare: p.allow_reshare,
+              gif_playback: p.gif_playback,
+            }),
         ...mediaQualityFields(p.quality, p.compress),
-        gif_playback: p.gif_playback,
         is_forwarded: p.is_forwarded,
         reply_message_id: p.reply_message_id,
         duration: p.duration,

@@ -8,26 +8,34 @@ import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { MediaQualityField } from '@/features/send/media-quality-field'
 import { useActionMutation } from '@/hooks/use-action-mutation'
-import { useRecipientJid } from '@/stores/recipient'
+import { useAppInfo } from '@/hooks/use-app-info'
+import { useRecipientJid, useRecipientStore } from '@/stores/recipient'
 import { ScheduleFields } from '@/features/send/schedule-fields'
 import { useScheduleDraft } from '@/features/send/use-schedule-draft'
 import { useAllowReshare } from '@/features/send/use-allow-reshare'
 
 export function SendVideoForm() {
   const jid = useRecipientJid()
+  const supportsNotes = useAppInfo().data?.video_note === true
+  const newsletter = useRecipientStore((state) => state.recipient.type === 'newsletter')
+  const [asNote, setAsNote] = useState(false)
   const [source, setSource] = useState<FileOrUrl>({ url: '' })
   const [caption, setCaption] = useState('')
   const [viewOnce, setViewOnce] = useState(false)
   const { statusRecipient, allowReshare, setAllowReshare } = useAllowReshare()
+  const canSendNote =
+    supportsNotes && !statusRecipient && !newsletter && !/@(newsletter|broadcast)$/.test(jid)
+  const blocked = asNote && !canSendNote
   const [quality, setQuality] = useState<MediaQuality>('standard')
   const [gifPlayback, setGifPlayback] = useState(false)
   const { draft, patch, reset: resetSchedule } = useScheduleDraft()
 
   const mutation = useActionMutation(sendVideo, {
-    successMessage: (r) => (r.schedule_id ? r.status : 'Video sent'),
+    successMessage: (r) => (r.schedule_id ? r.status : asNote ? 'Video note sent' : 'Video sent'),
     onSuccess: () => {
       setSource({ url: '' })
       setCaption('')
+      setAsNote(false)
       setViewOnce(false)
       setAllowReshare(false)
       setQuality('standard')
@@ -40,52 +48,70 @@ export function SendVideoForm() {
     phone: jid,
     file: source.file,
     fileUrl: source.url || undefined,
+    as_note: asNote,
     caption,
     view_once: viewOnce,
     allow_reshare: allowReshare || undefined,
     quality,
     gif_playback: gifPlayback,
     // view_once messages cannot be forwarded per the WhatsApp protocol
-    is_forwarded: viewOnce ? false : undefined,
+    is_forwarded: !asNote && viewOnce ? false : undefined,
     ...draft,
   }
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault()
-    mutation.mutate(payload)
+    if (jid && !blocked) mutation.mutate(payload)
   }
 
   return (
     <form className="flex flex-col gap-4" onSubmit={onSubmit}>
       <FileOrUrlInput label="Video" accept="video/*" value={source} onChange={setSource} />
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="video-caption">Caption</Label>
-        <Input
-          id="video-caption"
-          value={caption}
-          onChange={(event) => setCaption(event.target.value)}
-        />
-      </div>
-      <label className="flex items-center gap-2 text-sm">
-        <Switch checked={viewOnce} onCheckedChange={setViewOnce} />
-        View once
-      </label>
-      {statusRecipient && (
+      {(canSendNote || asNote) && (
         <label className="flex items-center gap-2 text-sm">
-          <Switch checked={allowReshare} onCheckedChange={setAllowReshare} />
-          Allow resharing
+          <Switch checked={asNote} onCheckedChange={setAsNote} disabled={mutation.isPending} />
+          Video note
         </label>
       )}
+      {blocked && (
+        <p role="alert" className="text-destructive text-sm">
+          {supportsNotes
+            ? 'Choose a private chat or group, or turn off Video note.'
+            : 'This server does not support video notes. Turn off Video note to send a regular video.'}
+        </p>
+      )}
+      {!asNote && (
+        <>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="video-caption">Caption</Label>
+            <Input
+              id="video-caption"
+              value={caption}
+              onChange={(event) => setCaption(event.target.value)}
+            />
+          </div>
+          <label className="flex items-center gap-2 text-sm">
+            <Switch checked={viewOnce} onCheckedChange={setViewOnce} />
+            View once
+          </label>
+          {statusRecipient && (
+            <label className="flex items-center gap-2 text-sm">
+              <Switch checked={allowReshare} onCheckedChange={setAllowReshare} />
+              Allow resharing
+            </label>
+          )}
+          <label className="flex items-center gap-2 text-sm">
+            <Switch checked={gifPlayback} onCheckedChange={setGifPlayback} />
+            GIF playback
+          </label>
+        </>
+      )}
       <MediaQualityField value={quality} onChange={setQuality} />
-      <label className="flex items-center gap-2 text-sm">
-        <Switch checked={gifPlayback} onCheckedChange={setGifPlayback} />
-        GIF playback
-      </label>
       <ScheduleFields draft={draft} patch={patch} />
       <FormActions
-        submitLabel="Send video"
+        submitLabel={asNote ? 'Send video note' : 'Send video'}
         pending={mutation.isPending}
-        disabled={!jid}
+        disabled={!jid || blocked}
         request={videoRequest(payload)}
       />
       <ResultPanel result={mutation.data} />
