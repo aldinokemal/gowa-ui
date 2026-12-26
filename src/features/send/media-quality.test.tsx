@@ -10,8 +10,9 @@ beforeAll(() => {
   })
 })
 
-function renderForm(form: React.ReactNode) {
+function renderForm(form: React.ReactNode, videoNote?: boolean) {
   const client = new QueryClient()
+  if (videoNote !== undefined) client.setQueryData(['app-info', null], { video_note: videoNote })
   return renderToStaticMarkup(<QueryClientProvider client={client}>{form}</QueryClientProvider>)
 }
 
@@ -29,5 +30,11 @@ describe('media quality controls', () => {
 
   it('offers media quality when sending a video', () => {
     expect(renderForm(<SendVideoForm />)).toContain('Media quality')
+  })
+
+  it('offers video notes only when the server advertises support', () => {
+    expect(renderForm(<SendVideoForm />)).not.toContain('Video note')
+    expect(renderForm(<SendVideoForm />, false)).not.toContain('Video note')
+    expect(renderForm(<SendVideoForm />, true)).toContain('Video note')
   })
 })

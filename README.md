@@ -43,6 +43,16 @@ Select a paired device. The dashboard shows these actions when `GET /app/info` r
 
 Check the account and device before confirming removal. WhatsApp may ask you to accept its channel terms in the mobile app before you can create a channel. Muting notifications leaves the channel in your list.
 
+## Video notes
+
+In **Messaging → Compose → Video**, choose a private chat or group, upload a
+video or enter its URL, then turn on **Video note**. Choose the media quality
+and select **Send video note**. You can also schedule it.
+
+The switch requires `results.video_note: true` in `GET /app/info`. Video notes
+appear as round videos. They cannot include a caption, View once or GIF
+playback, and cannot go to a channel or Status.
+
 ## Chat notifications
 
 When `/app/info` reports `chat_mute: true`, open a direct or group conversation

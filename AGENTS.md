@@ -20,7 +20,7 @@ cache scoping or build and verification commands change.
 ## Account and messaging actions
 
 Use the matching `/app/info` flags for `profile_about`, `group_membership_settings`,
-`poll_vote`, `delete_chat`, `status_styling` and `custom_link_preview`. Omit styling
+`poll_vote`, `delete_chat`, `status_styling`, `video_note` and `custom_link_preview`. Omit styling
 outside text statuses. An empty vote array withdraws a vote, so require an explicit
 withdrawal. Confirm the account and chat before deleting history.
 

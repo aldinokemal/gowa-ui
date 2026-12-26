@@ -38,6 +38,46 @@ describe.each(builders)('%sRequest', (_name, buildRequest) => {
   })
 })
 
+describe('video notes', () => {
+  const video = {
+    phone: '123@g.us',
+    caption: 'Preview',
+    view_once: true,
+    gif_playback: true,
+    fileUrl: 'https://example.com/demo.mp4',
+  }
+
+  it('omits the note flag for regular videos', () => {
+    expect(Object.fromEntries(formFields(videoRequest(video).form ?? {}))).toEqual({
+      phone: video.phone,
+      video_url: video.fileUrl,
+      caption: video.caption,
+      view_once: true,
+      gif_playback: true,
+    })
+  })
+
+  it('keeps the source, quality and schedule but drops hidden video options', () => {
+    const request = videoRequest({
+      ...video,
+      as_note: true,
+      quality: 'hd',
+      scheduled_at: '2030-01-01T09:00:00Z',
+      timezone: 'UTC',
+    })
+    expect(request.path).toBe('/send/video')
+    expect(Object.fromEntries(formFields(request.form ?? {}))).toEqual({
+      phone: video.phone,
+      video_url: video.fileUrl,
+      as_note: true,
+      compress: true,
+      hd: true,
+      scheduled_at: '2030-01-01T09:00:00Z',
+      timezone: 'UTC',
+    })
+  })
+})
+
 describe('schedule fields', () => {
   const schedule = {
     scheduled_at: '2026-09-22T03:00:00.000Z',

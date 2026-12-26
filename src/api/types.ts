@@ -56,6 +56,7 @@ export interface AppInfo {
   delete_chat?: boolean
   labels?: boolean
   status_styling?: boolean
+  video_note?: boolean
   custom_link_preview?: boolean
   /** v10: devices accept their own proxy. v9 silently drops proxy_url. */
   device_proxy?: boolean
