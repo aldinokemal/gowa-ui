@@ -21,7 +21,8 @@ concurrency:
 
 jobs:
   plan:
-    if: github.event_name == 'schedule' || inputs.check_schedule
+    # Set the repository variable SCHEDULED_RELEASE_ENABLED to true to enable daily releases.
+    if: (github.event_name == 'schedule' && vars.SCHEDULED_RELEASE_ENABLED == 'true') || inputs.check_schedule
     runs-on: ubuntu-latest
     outputs:
       mode: ${{ steps.plan.outputs.mode }}
