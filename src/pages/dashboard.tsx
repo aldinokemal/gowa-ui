@@ -1,5 +1,6 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Smartphone } from 'lucide-react'
+import { toast } from 'sonner'
 import { EmptyState } from '@/components/shared/empty-state'
 import { PageHeader } from '@/components/shared/page-header'
 import { ListMore } from '@/components/shared/list-more'
@@ -25,6 +26,14 @@ export default function DashboardPage() {
       setCodeDevice(null)
     }
   }, [])
+  const pairingId = (qrDevice ?? codeDevice)?.id
+  const pairingLocked = devices.some((device) => device.id === pairingId && !!device.api_key_scopes)
+  // A key issued elsewhere makes the server refuse every request an open pairing dialog sends.
+  useEffect(() => {
+    if (!pairingLocked) return
+    toast.info(`${pairingId} now has an API key. Pairing stopped in this dashboard.`)
+    closePairing(false)
+  }, [pairingLocked, pairingId, closePairing])
 
   return (
     <div className="flex flex-col gap-4">
