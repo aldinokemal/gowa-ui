@@ -200,11 +200,9 @@ function confirmation(action: KeyAction, device: RegistryDevice) {
     return {
       title: `Protect ${device.id} with an API key?`,
       text:
-        'This dashboard and OAuth clients lose access to its chats, sending and pairing until you revoke the key. ' +
-        'Media and QR links saved earlier stop working for every device.' +
-        (device.jid
-          ? ''
-          : ' This device is not paired yet. Pair it first, unless the client will pair it with Control the session.'),
+        'Basic Auth and OAuth lose access to chats, sending and pairing for this device. ' +
+        'To pair, reconnect or log out, use the key with Control the session enabled. ' +
+        'Media and QR links saved earlier stop working for every device.',
       action: 'Generate key',
     }
   if (action === 'rotate')

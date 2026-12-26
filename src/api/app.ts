@@ -1,5 +1,7 @@
 import type { AppInfo } from '@/api/types'
+import { sessionHeaders, type PairingSession } from '@/api/devices'
 import { toApiError } from '@/lib/api-error'
+import { assertActiveConnection } from '@/lib/connection-guard'
 import { http, results } from '@/lib/http'
 import { rerootServerUrl } from '@/lib/url'
 
@@ -7,11 +9,24 @@ export async function appInfo(): Promise<AppInfo> {
   return results(http.get('/app/info'))
 }
 
-export async function fetchStoredFile(file: string, basePath: string, signal: AbortSignal) {
+export async function fetchStoredFile(
+  file: string,
+  basePath: string,
+  signal: AbortSignal,
+  session?: PairingSession,
+) {
   // Only pass a relative path to the authenticated client, even for absolute qr_link values.
   const path = rerootServerUrl('', file, basePath)
   if (!path.startsWith('/statics/')) throw new Error('Invalid stored file path')
-  const response = await http.get<Blob>(path, { responseType: 'blob', signal })
+  if (session) {
+    assertActiveConnection(session.connectionId)
+    if (!path.startsWith('/statics/qrcode/')) throw new Error('Invalid pairing QR path')
+  }
+  const response = await http.get<Blob>(path, {
+    responseType: 'blob',
+    signal,
+    headers: session && sessionHeaders(session.deviceId, session.apiKey),
+  })
   return response.data
 }
 

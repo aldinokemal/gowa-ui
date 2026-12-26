@@ -12,9 +12,11 @@ import { LoginCodeDialog } from '@/features/session/login-code-dialog'
 import { LoginQrDialog } from '@/features/session/login-qr-dialog'
 import { useDevices } from '@/hooks/use-devices'
 import { toApiError } from '@/lib/api-error'
+import { useConnection } from '@/stores/connection'
 import type { RegistryDevice } from '@/api/types'
 
 export default function DashboardPage() {
+  const connectionId = useConnection((state) => state.connectionId)
   const query = useDevices()
   const { data, rows: devices, isLoading, error } = query
   const [qrDevice, setQrDevice] = useState<RegistryDevice | null>(null)
@@ -70,7 +72,7 @@ export default function DashboardPage() {
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {devices.map((device) => (
             <DeviceCard
-              key={device.id}
+              key={JSON.stringify([connectionId, device.id, device.created_at])}
               device={device}
               onLoginQr={setQrDevice}
               onLoginCode={setCodeDevice}

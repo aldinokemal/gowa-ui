@@ -34,27 +34,58 @@ export async function removeDevice(deviceId: string): Promise<void> {
   await http.delete(`/devices/${enc(deviceId)}`)
 }
 
-export async function loginDevice(deviceId: string): Promise<LoginQr> {
-  return results(http.get(`/devices/${enc(deviceId)}/login`))
+/** In memory only for the lifetime of one protected pairing dialog. */
+export interface PairingSession {
+  deviceId: string
+  connectionId: string | null
+  apiKey: string
+}
+
+export function validateDeviceKey(apiKey: string) {
+  if (!/^gowa_dev_[A-Za-z0-9_-]+$/.test(apiKey)) {
+    throw new Error('Enter a device API key starting with gowa_dev_.')
+  }
+}
+
+/** The clicked card may differ from the device selected in the top bar. */
+export function sessionHeaders(deviceId: string, apiKey?: string) {
+  const headers = { 'X-Device-Id': enc(deviceId) }
+  if (apiKey === undefined) return headers
+  validateDeviceKey(apiKey)
+  return { ...headers, Authorization: `Bearer ${apiKey}` }
+}
+
+export async function loginDevice(deviceId: string, apiKey?: string): Promise<LoginQr> {
+  return results(
+    http.get(`/devices/${enc(deviceId)}/login`, { headers: sessionHeaders(deviceId, apiKey) }),
+  )
 }
 
 export async function loginDeviceWithCode(
   deviceId: string,
   phone: string,
   useBody: boolean,
+  apiKey?: string,
 ): Promise<PairCode> {
   const path = `/devices/${enc(deviceId)}/login/code`
+  const headers = sessionHeaders(deviceId, apiKey)
   return results(
-    useBody ? http.post(path, { phone }) : http.post(path, undefined, { params: { phone } }),
+    useBody
+      ? http.post(path, { phone }, { headers })
+      : http.post(path, undefined, { headers, params: { phone } }),
   )
 }
 
-export async function logoutDevice(deviceId: string): Promise<void> {
-  await http.post(`/devices/${enc(deviceId)}/logout`)
+export async function logoutDevice(deviceId: string, apiKey?: string): Promise<void> {
+  await http.post(`/devices/${enc(deviceId)}/logout`, undefined, {
+    headers: sessionHeaders(deviceId, apiKey),
+  })
 }
 
-export async function reconnectDevice(deviceId: string): Promise<void> {
-  await http.post(`/devices/${enc(deviceId)}/reconnect`)
+export async function reconnectDevice(deviceId: string, apiKey?: string): Promise<void> {
+  await http.post(`/devices/${enc(deviceId)}/reconnect`, undefined, {
+    headers: sessionHeaders(deviceId, apiKey),
+  })
 }
 
 export async function deviceStatus(deviceId: string): Promise<DeviceStatus> {

@@ -120,7 +120,7 @@ Show **API key** only when `/app/info` reports `device_api_keys: true`. Request
 `include_api_key_scopes=true` on every registry page. Older servers ignore it.
 `api_key_scopes` is present only on a device with an active key. The server then
 answers `403 ACCESS_DENIED` to Basic Auth for that device, so `useSelectedDeviceLocked`
-gates device-scoped routes, the WebSocket, voice polling, pairing and the avatar.
+gates device-scoped routes, the WebSocket, voice polling and the avatar.
 Register new device-scoped pages under `LockedDeviceRoute`, which waits until the
 registry reaches the selected device. Any `ACCESS_DENIED` refreshes the registry, because a key
 can be issued outside the dashboard. While the selected device is locked, poll the
@@ -129,6 +129,13 @@ registry so a key revoked elsewhere reopens it.
 The generate and rotate responses carry the secret once. Keep it in the open
 dialog's state. Never return it from a mutation, cache, log or store it. Confirm
 before generating, rotating and revoking.
+
+Keep all four session actions in the device menu. For a protected slot, ask
+for its key on each action and pin the Bearer header and `X-Device-Id` to
+that slot, including signed QR downloads. Keep the key out of mutation
+variables, storage and the global connection. A session-only key cannot read
+`/status` or open `/ws`, so check pairing via the admin registry. An invalid
+key must leave the dashboard signed in.
 
 ## Device Chatwoot config
 

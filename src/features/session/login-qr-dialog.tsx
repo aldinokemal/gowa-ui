@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { loginDevice } from '@/api/devices'
+import { loginDevice, type PairingSession } from '@/api/devices'
 import {
   Dialog,
   DialogContent,
@@ -11,38 +11,52 @@ import {
 } from '@/components/ui/dialog'
 import { usePairingStatus } from '@/features/session/use-pairing-status'
 import { useStoredFile } from '@/hooks/use-stored-file'
-import { toApiError } from '@/lib/api-error'
+import { isDeviceKeyError, toApiError } from '@/lib/api-error'
+import { assertActiveConnection } from '@/lib/connection-guard'
 import type { LoginQr, RegistryDevice } from '@/api/types'
 
 export function LoginQrDialog({
   device,
   onOpenChange,
+  session,
+  onKeyError,
 }: {
   device: RegistryDevice
   onOpenChange: (open: boolean) => void
+  session?: PairingSession
+  onKeyError?: (error: unknown) => void
 }) {
   const [qr, setQr] = useState<LoginQr | null>(null)
+  // Keep checking through QR refreshes, but never count an unverified key as a login.
+  const [checking, setChecking] = useState(!session)
   const [secondsLeft, setSecondsLeft] = useState(0)
   const [error, setError] = useState<string | null>(null)
   const deviceId = device.id
   const requested = useRef(false)
-  usePairingStatus(deviceId, onOpenChange)
+  usePairingStatus(checking ? device : null, onOpenChange)
 
-  const requestQr = useCallback(async (id: string) => {
-    setError(null)
-    try {
-      const response = await loginDevice(id)
-      setQr(response)
-      setSecondsLeft(Math.max(1, Math.round(response.qr_duration)))
-    } catch (err) {
-      const apiError = toApiError(err)
-      if (apiError.code === 'ALREADY_LOGGED_IN') {
-        setError('This device is already logged in.')
-      } else {
-        setError(apiError.message)
+  const requestQr = useCallback(
+    async (id: string) => {
+      setError(null)
+      try {
+        if (session) assertActiveConnection(session.connectionId)
+        const response = await loginDevice(id, session?.apiKey)
+        setChecking(true)
+        setQr(response)
+        setSecondsLeft(Math.max(1, Math.round(response.qr_duration)))
+      } catch (err) {
+        const apiError = toApiError(err)
+        if (apiError.code === 'ALREADY_LOGGED_IN') {
+          setError('This device is already logged in.')
+        } else if (onKeyError && isDeviceKeyError(apiError)) {
+          onKeyError(err)
+        } else {
+          setError(apiError.message)
+        }
       }
-    }
-  }, [])
+    },
+    [session, onKeyError],
+  )
 
   useEffect(() => {
     // React StrictMode can restart this effect. Request only one QR per opening.
@@ -67,7 +81,7 @@ export function LoginQrDialog({
     }
   }, [deviceId, qr, secondsLeft, requestQr])
 
-  const { src: qrSrc, error: fileError } = useStoredFile(qr?.qr_link)
+  const { src: qrSrc, error: fileError } = useStoredFile(qr?.qr_link, session)
 
   return (
     <Dialog open onOpenChange={onOpenChange}>

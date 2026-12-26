@@ -65,3 +65,10 @@ export function toApiError(error: unknown): ApiError {
 export function basicAuthHeader(username: string, password: string): string {
   return `Basic ${b64encode(`${username}:${password}`)}`
 }
+
+export function isDeviceKeyError(error: ApiError): boolean {
+  return (
+    error.code === 'ACCESS_DENIED' ||
+    (error.status === 401 && error.code !== 'AUTHENTICATION_ERROR')
+  )
+}

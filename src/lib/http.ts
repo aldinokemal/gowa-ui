@@ -27,7 +27,9 @@ http.interceptors.request.use(
     const { baseUrl, username, password, allowInsecureHttp, connectionId } =
       useConnection.getState()
     const hasCredentials =
-      hasBasicCredentials(username, password) || hasDeviceCredentials(config.data)
+      config.headers.has('Authorization') ||
+      hasBasicCredentials(username, password) ||
+      hasDeviceCredentials(config.data)
     if (baseUrl && refusesInsecureCredentials(baseUrl, hasCredentials, allowInsecureHttp)) {
       throw new TransportGuardError(
         'INSECURE_TRANSPORT',
@@ -83,7 +85,11 @@ http.interceptors.response.use(
     const apiError = toApiError(error)
     // gowa also answers 401 AUTHENTICATION_ERROR when the selected device is not
     // connected or logged in; that says nothing about the dashboard's credentials.
-    if (apiError.status === 401 && apiError.code !== 'AUTHENTICATION_ERROR') {
+    // A rejected Device API key belongs to one action, not the dashboard login.
+    const usedBearer =
+      error instanceof AxiosError &&
+      String(error.config?.headers.Authorization).startsWith('Bearer ')
+    if (apiError.status === 401 && apiError.code !== 'AUTHENTICATION_ERROR' && !usedBearer) {
       useConnection.getState().markUnauthorized()
     }
     // The device got an API key elsewhere. Refresh the registry so its pages say so.

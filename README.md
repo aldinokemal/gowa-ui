@@ -65,10 +65,14 @@ When `/app/info` reports `device_api_keys: true`, open **Devices → Device
 actions → API key**. Choose the permissions, generate the key and copy it.
 The server shows it once. The dashboard keeps it only until you close the dialog.
 
-The device card then shows **Protected**. The dashboard signs in with Basic
-Auth, which cannot use a protected device, so its chats, sending, pairing and
-live updates stop here. You can still change its webhook, proxy and Chatwoot
-settings, or delete it.
+The device card then shows **Protected**. Choose **Login with QR**, **Login
+with code**, **Reconnect** or **Logout** and enter that device's key each time.
+The key needs **Control the session** (`whatsapp:session`). The dashboard
+uses it only for that action. Logging out keeps the device and its key.
+
+The dashboard still uses Basic Auth for administration. You can change webhook,
+proxy and Chatwoot settings or delete the device. Chats, sending and live
+updates remain unavailable for protected devices.
 
 Use **Rotate key** to replace a leaked key or change its permissions. The
 device stays protected. **Revoke key** opens the device to Basic Auth and

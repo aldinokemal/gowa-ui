@@ -31,7 +31,7 @@ export function LockedDeviceRoute() {
     <EmptyState
       icon={ShieldCheck}
       title={`${device} is protected by an API key`}
-      hint="Only clients with its key can read chats, send messages or pair this device. Revoke the key to use the device in this dashboard again."
+      hint="Only clients with the key can read chats or send messages. To pair, reconnect or log out, enter the key under Devices."
       action={
         <Button asChild variant="outline">
           <Link to="/">Go to Devices</Link>

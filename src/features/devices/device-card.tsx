@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   CircleUserRound,
@@ -41,6 +41,7 @@ import { DeviceChatwootDialog } from '@/features/devices/chatwoot-dialog'
 import { DeviceProxyDialog } from '@/features/devices/proxy-dialog'
 import { StateBadge } from '@/features/devices/state-badge'
 import { DeviceWebhookDialog } from '@/features/devices/webhook-dialog'
+import { SessionKeyDialog, type SessionAction } from '@/features/session/session-key-dialog'
 import { useAppInfo } from '@/hooks/use-app-info'
 import { useDeviceAvatar } from '@/hooks/use-device-avatar'
 import { forgetRemovedDevice } from '@/hooks/use-devices'
@@ -72,36 +73,34 @@ export function DeviceCard({
   const chatwootEnabled = info?.chatwoot_enabled ?? false
   const proxySupported = info?.device_proxy ?? false
   const apiKeysSupported = info?.device_api_keys ?? false
-  // The server refuses session actions from the dashboard while the device has a key.
+  const [sessionAction, setSessionAction] = useState<SessionAction | null>(null)
+  const closeSession = useCallback(() => setSessionAction(null), [])
   const locked = !!device.api_key_scopes
   const selected = selectedDeviceId === device.id
   const avatar = useDeviceAvatar(device)
 
-  const pair = (open: (device: RegistryDevice) => void) => {
-    // Pairing events only reach the socket subscribed to this slot.
-    selectDevice(device.id)
-    open(device)
+  const session = useMutation({
+    mutationFn: (action: 'logout' | 'reconnect') =>
+      action === 'logout' ? logoutDevice(device.id) : reconnectDevice(device.id),
+    onSuccess: (_, action) => {
+      toast.success(`${action === 'logout' ? 'Logout' : 'Reconnect'} requested for ${device.id}`)
+      void queryClient.invalidateQueries({ queryKey: ['devices'] })
+    },
+    onError: (error) => toast.error(toApiError(error).message),
+  })
+
+  const runSessionAction = (action: SessionAction) => {
+    if (locked) {
+      setSessionAction(action)
+    } else if (action === 'qr' || action === 'code') {
+      // Pairing events only reach the socket subscribed to this slot.
+      selectDevice(device.id)
+      if (action === 'qr') onLoginQr(device)
+      else onLoginCode(device)
+    } else {
+      session.mutate(action)
+    }
   }
-
-  const invalidate = () => queryClient.invalidateQueries({ queryKey: ['devices'] })
-
-  const logout = useMutation({
-    mutationFn: () => logoutDevice(device.id),
-    onSuccess: () => {
-      toast.success(`Logout requested for ${device.id}`)
-      void invalidate()
-    },
-    onError: (error) => toast.error(toApiError(error).message),
-  })
-
-  const reconnect = useMutation({
-    mutationFn: () => reconnectDevice(device.id),
-    onSuccess: () => {
-      toast.success(`Reconnect requested for ${device.id}`)
-      void invalidate()
-    },
-    onError: (error) => toast.error(toApiError(error).message),
-  })
 
   const remove = useMutation({
     mutationFn: () => removeDevice(device.id),
@@ -155,13 +154,7 @@ export function DeviceCard({
         </Button>
         <div className="flex items-center gap-1">
           {device.state !== 'logged_in' && !locked && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                pair(onLoginQr)
-              }}
-            >
+            <Button variant="outline" size="sm" onClick={() => runSessionAction('qr')}>
               <QrCode className="size-4" />
               Pair
             </Button>
@@ -173,30 +166,18 @@ export function DeviceCard({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              {!locked && (
-                <>
-                  <DropdownMenuItem
-                    onClick={() => {
-                      pair(onLoginQr)
-                    }}
-                  >
-                    <QrCode className="size-4" /> Login with QR
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={() => {
-                      pair(onLoginCode)
-                    }}
-                  >
-                    <KeyRound className="size-4" /> Login with code
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => reconnect.mutate()}>
-                    <RefreshCw className="size-4" /> Reconnect
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => logout.mutate()}>
-                    <Unplug className="size-4" /> Logout
-                  </DropdownMenuItem>
-                </>
-              )}
+              <DropdownMenuItem onClick={() => runSessionAction('qr')}>
+                <QrCode className="size-4" /> Login with QR
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => runSessionAction('code')}>
+                <KeyRound className="size-4" /> Login with code
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => runSessionAction('reconnect')}>
+                <RefreshCw className="size-4" /> Reconnect
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => runSessionAction('logout')}>
+                <Unplug className="size-4" /> Logout
+              </DropdownMenuItem>
               <DropdownMenuItem onClick={() => setWebhookOpen(true)}>
                 <Webhook className="size-4" /> Webhook
               </DropdownMenuItem>
@@ -235,6 +216,17 @@ export function DeviceCard({
       <DeviceWebhookDialog device={device} open={webhookOpen} onOpenChange={setWebhookOpen} />
       <DeviceProxyDialog device={device} open={proxyOpen} onOpenChange={setProxyOpen} />
       <DeviceApiKeyDialog device={device} open={apiKeyOpen} onOpenChange={setApiKeyOpen} />
+      {sessionAction && (
+        <SessionKeyDialog
+          device={device}
+          action={sessionAction}
+          onClose={closeSession}
+          onManageKey={() => {
+            setSessionAction(null)
+            setApiKeyOpen(true)
+          }}
+        />
+      )}
       {chatwootEnabled && (
         <DeviceChatwootDialog device={device} open={chatwootOpen} onOpenChange={setChatwootOpen} />
       )}

@@ -90,10 +90,16 @@ describe('pairing by phone', () => {
 
   it('keeps the phone out of the URL when supported and preserves the legacy query otherwise', async () => {
     const post = vi.spyOn(http, 'post').mockResolvedValue({ data: { results: {} } })
+    const headers = { 'X-Device-Id': 'a%20b' }
     await loginDeviceWithCode('a b', '62812', true)
-    expect(post).toHaveBeenLastCalledWith('/devices/a%20b/login/code', { phone: '62812' })
+    expect(post).toHaveBeenLastCalledWith(
+      '/devices/a%20b/login/code',
+      { phone: '62812' },
+      { headers },
+    )
     await loginDeviceWithCode('a b', '62812', false)
     expect(post).toHaveBeenLastCalledWith('/devices/a%20b/login/code', undefined, {
+      headers,
       params: { phone: '62812' },
     })
   })

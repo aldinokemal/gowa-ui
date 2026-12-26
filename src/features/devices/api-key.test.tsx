@@ -8,6 +8,15 @@ import { LockedDeviceRoute } from '@/hooks/use-device-guard'
 import { scopedQueryKey } from '@/lib/private-query'
 import type { RegistryDevice } from '@/api/types'
 
+// Render menu items inline since the Radix portal only mounts in the browser.
+vi.mock('@/components/ui/dropdown-menu', () => ({
+  DropdownMenu: 'div',
+  DropdownMenuTrigger: ({ children }: { children: React.ReactNode }) => children,
+  DropdownMenuContent: 'div',
+  DropdownMenuItem: 'button',
+  DropdownMenuSeparator: 'hr',
+}))
+
 vi.mock('@/stores/connection', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/stores/connection')>()),
   useConnection: (select: (state: object) => unknown) =>
@@ -71,11 +80,17 @@ describe('devices with an API key', () => {
     expect(renderPage(device, 2)).toContain('Stored chats')
   })
 
-  it('marks the card and removes pairing, which needs the key', () => {
+  it('marks the card and hides the direct Pair shortcut on protected devices', () => {
     expect(renderCard(device)).toContain('Pair')
     expect(renderCard(device)).not.toContain('Protected')
     expect(renderCard(locked)).toContain('Protected')
     expect(renderCard(locked)).not.toContain('Pair')
+  })
+
+  it('keeps the same four session actions in order even without the session permission', () => {
+    for (const row of [device, locked, { ...device, api_key_scopes: ['whatsapp:session'] }]) {
+      expect(renderCard(row)).toMatch(/Login with QR.*Login with code.*Reconnect.*Logout.*Webhook/)
+    }
   })
 
   it('starts from the active permissions, or read and send for a new key', () => {

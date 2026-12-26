@@ -13,6 +13,7 @@ import {
   checkDeviceProxy,
   generateDeviceApiKey,
   listDevices,
+  logoutDevice,
   setDeviceProxy,
   updateDeviceWebhook,
 } from '@/api/devices'
@@ -116,6 +117,7 @@ describe('credential transport on ordinary requests', () => {
     ).rejects.toMatchObject(blocked)
     await expect(addDevice({ webhook_secret: 'secret' })).rejects.toMatchObject(blocked)
     await expect(generateDeviceApiKey('a', ['whatsapp:read'])).rejects.toMatchObject(blocked)
+    await expect(logoutDevice('a', 'gowa_dev_fixture')).rejects.toMatchObject(blocked)
     expect(calls).toBe(0)
     await updateDeviceWebhook('a', { webhook_events: 'message', webhook_headers: {} })
     await setDeviceProxy('a', 'http://proxy.example:8080')
@@ -243,6 +245,30 @@ describe('401 responses', () => {
 
     await expect(listDevices()).rejects.toMatchObject({ status: 401 })
     expect(useConnection.getState().status).toBe('unauthorized')
+  })
+
+  it.each([{ code: 'INVALID_DEVICE_API_KEY' }, 'Unauthorized'])(
+    'keeps the dashboard connected and never retries a rejected device key (%j)',
+    async (data) => {
+      const adapter = vi.fn(rejectWith401(data))
+      http.defaults.adapter = adapter
+      connect()
+
+      await expect(logoutDevice('a', 'gowa_dev_fixture')).rejects.toMatchObject({ status: 401 })
+      expect(adapter).toHaveBeenCalledTimes(1)
+      expect(useConnection.getState().status).toBe('connected')
+    },
+  )
+
+  it('rejects blank or malformed keys before sending any request', async () => {
+    const adapter = vi.fn(rejectWith401('Unauthorized'))
+    http.defaults.adapter = adapter
+    connect()
+    for (const key of ['', '   ', 'invalid', 'gowa_dev_bad key']) {
+      await expect(logoutDevice('a', key)).rejects.toThrow()
+    }
+    expect(adapter).not.toHaveBeenCalled()
+    expect(useConnection.getState().status).toBe('connected')
   })
 
   it('ignores a late 401 from a previous connection', async () => {

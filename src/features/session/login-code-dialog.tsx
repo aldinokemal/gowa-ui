@@ -1,7 +1,7 @@
 import { useCallback, useState, type FormEvent } from 'react'
 import { Check, Copy, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
-import { loginDeviceWithCode } from '@/api/devices'
+import { loginDeviceWithCode, type PairingSession } from '@/api/devices'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -14,15 +14,20 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { usePairingStatus } from '@/features/session/use-pairing-status'
 import { useAppInfo } from '@/hooks/use-app-info'
-import { toApiError } from '@/lib/api-error'
+import { isDeviceKeyError, toApiError } from '@/lib/api-error'
+import { assertActiveConnection } from '@/lib/connection-guard'
 import type { RegistryDevice } from '@/api/types'
 
 export function LoginCodeDialog({
   device,
   onOpenChange,
+  session,
+  onKeyError,
 }: {
   device: RegistryDevice
   onOpenChange: (open: boolean) => void
+  session?: PairingSession
+  onKeyError?: (error: unknown) => void
 }) {
   const info = useAppInfo()
   const [phone, setPhone] = useState('')
@@ -31,27 +36,34 @@ export function LoginCodeDialog({
   const [copied, setCopied] = useState(false)
   const deviceId = device.id
 
-  usePairingStatus(pairCode ? deviceId : null, onOpenChange)
+  usePairingStatus(pairCode ? device : null, onOpenChange)
 
   const onSubmit = useCallback(
     async (event: FormEvent) => {
       event.preventDefault()
-      if (!info.data) return
+      if (submitting || !info.data) return
       setSubmitting(true)
       try {
+        if (session) assertActiveConnection(session.connectionId)
         const response = await loginDeviceWithCode(
           deviceId,
           phone.trim(),
           !!info.data.login_code_body,
+          session?.apiKey,
         )
         setPairCode(response.pair_code)
       } catch (err) {
-        toast.error(toApiError(err).message)
+        const error = toApiError(err)
+        if (onKeyError && isDeviceKeyError(error)) {
+          onKeyError(err)
+        } else {
+          toast.error(error.message)
+        }
       } finally {
         setSubmitting(false)
       }
     },
-    [deviceId, phone, info.data],
+    [deviceId, phone, info.data, session, onKeyError, submitting],
   )
 
   const copyCode = async () => {
