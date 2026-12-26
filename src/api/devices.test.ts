@@ -1,10 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   checkDeviceProxy,
+  generateDeviceApiKey,
   getDeviceProxy,
   getDeviceWebhook,
   listDevices,
   loginDeviceWithCode,
+  revokeDeviceApiKey,
+  rotateDeviceApiKey,
   setDeviceProxy,
   updateDeviceWebhook,
 } from '@/api/devices'
@@ -52,7 +55,7 @@ describe('registry pagination', () => {
     expect(get).toHaveBeenCalledTimes(2)
   })
 
-  it('opts in to Blast sender references on every registry page', async () => {
+  it('opts in to sender references and API key scopes on every registry page', async () => {
     const get = vi.spyOn(http, 'get').mockImplementation(async (_url, config) => {
       if (!config?.params) throw new Error('Missing page parameters')
       const { offset, limit, include_sender_ref } = config.params as {
@@ -67,9 +70,10 @@ describe('registry pagination', () => {
     })
     const first = await listDevices()
     const last = await listDevices(nextListOffset(first))
+    const optIn = { include_sender_ref: true, include_api_key_scopes: true }
     expect(get.mock.calls).toEqual([
-      ['/devices', { params: { limit: 25, offset: 0, include_sender_ref: true } }],
-      ['/devices', { params: { limit: 25, offset: 25, include_sender_ref: true } }],
+      ['/devices', { params: { limit: 25, offset: 0, ...optIn } }],
+      ['/devices', { params: { limit: 25, offset: 25, ...optIn } }],
     ])
     expect(first.data[0].sender_ref).toBe('sender-slot-1')
     expect(last.data[0].sender_ref).toBe('sender-slot-26')
@@ -92,6 +96,27 @@ describe('pairing by phone', () => {
     expect(post).toHaveBeenLastCalledWith('/devices/a%20b/login/code', undefined, {
       params: { phone: '62812' },
     })
+  })
+})
+
+describe('device API keys', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it('sends the chosen scopes to the encoded device path and returns the new key', async () => {
+    const issued = { device_id: 'a b', api_key: 'gowa_dev_sample', scopes: ['whatsapp:read'] }
+    const post = vi.spyOn(http, 'post').mockResolvedValue({ data: { results: issued } })
+    expect(await generateDeviceApiKey('a b', issued.scopes)).toEqual(issued)
+    expect(post).toHaveBeenLastCalledWith('/devices/a%20b/api-key', { scopes: issued.scopes })
+    expect(await rotateDeviceApiKey('a b', issued.scopes)).toEqual(issued)
+    expect(post).toHaveBeenLastCalledWith('/devices/a%20b/api-key/rotate', {
+      scopes: issued.scopes,
+    })
+  })
+
+  it('revokes without a body', async () => {
+    const remove = vi.spyOn(http, 'delete').mockResolvedValue({ data: { results: null } })
+    await revokeDeviceApiKey('a b')
+    expect(remove).toHaveBeenCalledWith('/devices/a%20b/api-key')
   })
 })
 

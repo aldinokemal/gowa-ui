@@ -13,6 +13,12 @@ export function forgetRemovedDevice(client: QueryClient, device?: string) {
   client.removeQueries({ queryKey: ['blasts', { device }] })
 }
 
+/** The selected device has an API key, so the server refuses the dashboard's Basic Auth for it. */
+export function useSelectedDeviceLocked(): boolean {
+  const selectedId = useDeviceStore((state) => state.selectedDeviceId)
+  return useDevices().rows.some((device) => device.id === selectedId && !!device.api_key_scopes)
+}
+
 export function useDevices() {
   const status = useConnection((state) => state.status)
   return useListPages({

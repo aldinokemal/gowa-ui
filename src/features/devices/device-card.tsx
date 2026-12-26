@@ -8,6 +8,7 @@ import {
   Network,
   QrCode,
   RefreshCw,
+  ShieldCheck,
   Trash2,
   Unplug,
   Webhook,
@@ -25,6 +26,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card'
 import {
@@ -34,6 +36,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { DeviceApiKeyDialog } from '@/features/devices/api-key-dialog'
 import { DeviceChatwootDialog } from '@/features/devices/chatwoot-dialog'
 import { DeviceProxyDialog } from '@/features/devices/proxy-dialog'
 import { StateBadge } from '@/features/devices/state-badge'
@@ -63,10 +66,14 @@ export function DeviceCard({
   const [webhookOpen, setWebhookOpen] = useState(false)
   const [chatwootOpen, setChatwootOpen] = useState(false)
   const [proxyOpen, setProxyOpen] = useState(false)
+  const [apiKeyOpen, setApiKeyOpen] = useState(false)
   // The server registers the Chatwoot config routes only when CHATWOOT_ENABLED is on.
   const info = useAppInfo().data
   const chatwootEnabled = info?.chatwoot_enabled ?? false
   const proxySupported = info?.device_proxy ?? false
+  const apiKeysSupported = info?.device_api_keys ?? false
+  // The server refuses session actions from the dashboard while the device has a key.
+  const locked = !!device.api_key_scopes
   const selected = selectedDeviceId === device.id
   const avatar = useDeviceAvatar(device)
 
@@ -126,9 +133,16 @@ export function DeviceCard({
         </div>
         <StateBadge state={device.state} />
       </CardHeader>
-      <CardContent className="text-muted-foreground text-xs">
-        <p className="truncate">ID: {device.id}</p>
-        <p>Created {formatDate(device.created_at)}</p>
+      <CardContent className="text-muted-foreground flex items-center justify-between gap-2 text-xs">
+        <div className="min-w-0">
+          <p className="truncate">ID: {device.id}</p>
+          <p>Created {formatDate(device.created_at)}</p>
+        </div>
+        {locked && (
+          <Badge variant="outline" title="Only clients with its API key can use this device">
+            <ShieldCheck /> Protected
+          </Badge>
+        )}
       </CardContent>
       <CardFooter className="flex items-center justify-between gap-2">
         <Button
@@ -140,7 +154,7 @@ export function DeviceCard({
           {selected ? 'Selected' : 'Use this device'}
         </Button>
         <div className="flex items-center gap-1">
-          {device.state !== 'logged_in' && (
+          {device.state !== 'logged_in' && !locked && (
             <Button
               variant="outline"
               size="sm"
@@ -159,26 +173,30 @@ export function DeviceCard({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem
-                onClick={() => {
-                  pair(onLoginQr)
-                }}
-              >
-                <QrCode className="size-4" /> Login with QR
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={() => {
-                  pair(onLoginCode)
-                }}
-              >
-                <KeyRound className="size-4" /> Login with code
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => reconnect.mutate()}>
-                <RefreshCw className="size-4" /> Reconnect
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => logout.mutate()}>
-                <Unplug className="size-4" /> Logout
-              </DropdownMenuItem>
+              {!locked && (
+                <>
+                  <DropdownMenuItem
+                    onClick={() => {
+                      pair(onLoginQr)
+                    }}
+                  >
+                    <QrCode className="size-4" /> Login with QR
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => {
+                      pair(onLoginCode)
+                    }}
+                  >
+                    <KeyRound className="size-4" /> Login with code
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => reconnect.mutate()}>
+                    <RefreshCw className="size-4" /> Reconnect
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => logout.mutate()}>
+                    <Unplug className="size-4" /> Logout
+                  </DropdownMenuItem>
+                </>
+              )}
               <DropdownMenuItem onClick={() => setWebhookOpen(true)}>
                 <Webhook className="size-4" /> Webhook
               </DropdownMenuItem>
@@ -189,6 +207,11 @@ export function DeviceCard({
                   }}
                 >
                   <Network className="size-4" /> Proxy
+                </DropdownMenuItem>
+              )}
+              {apiKeysSupported && (
+                <DropdownMenuItem onClick={() => setApiKeyOpen(true)}>
+                  <ShieldCheck className="size-4" /> API key
                 </DropdownMenuItem>
               )}
               {chatwootEnabled && (
@@ -207,6 +230,7 @@ export function DeviceCard({
 
       <DeviceWebhookDialog device={device} open={webhookOpen} onOpenChange={setWebhookOpen} />
       <DeviceProxyDialog device={device} open={proxyOpen} onOpenChange={setProxyOpen} />
+      <DeviceApiKeyDialog device={device} open={apiKeyOpen} onOpenChange={setApiKeyOpen} />
       {chatwootEnabled && (
         <DeviceChatwootDialog device={device} open={chatwootOpen} onOpenChange={setChatwootOpen} />
       )}

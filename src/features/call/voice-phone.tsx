@@ -35,7 +35,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { useAppInfo } from '@/hooks/use-app-info'
 import { useSelectedDevice } from '@/hooks/use-device-guard'
-import { useDevices } from '@/hooks/use-devices'
+import { useDevices, useSelectedDeviceLocked } from '@/hooks/use-devices'
 import { toApiError } from '@/lib/api-error'
 import { onWsEvent } from '@/lib/events'
 import { scopedQueryKey, trackedQueryFn } from '@/lib/private-query'
@@ -59,7 +59,13 @@ export function CallButton({ target = '', label }: { target?: string; label?: st
   const { data: info } = useAppInfo()
   const device = useSelectedDevice()
   const busy = useDialer((state) => state.busy)
-  if (!info?.voice_calls || !device || (target && !/^\d+@(s\.whatsapp\.net|lid)$/.test(target)))
+  const locked = useSelectedDeviceLocked()
+  if (
+    !info?.voice_calls ||
+    !device ||
+    locked ||
+    (target && !/^\d+@(s\.whatsapp\.net|lid)$/.test(target))
+  )
     return null
   const title =
     label ?? (target ? 'Call this contact' : info.video_calls ? 'New call' : 'New voice call')
@@ -93,7 +99,8 @@ export function VoicePhone() {
   }, [state, refetch, check, loading])
   const device = useSelectedDevice()
   const connectionId = useConnection((state) => state.connectionId)
-  if (!info?.voice_calls || !device || !connectionId) return null
+  const locked = useSelectedDeviceLocked()
+  if (!info?.voice_calls || !device || !connectionId || locked) return null
   return (
     <PhoneSession
       key={JSON.stringify([connectionId, device])}

@@ -114,6 +114,20 @@ Keep all three tokens out of URLs, logs, storage and cached status.
 Use `X-Call-Token` for audio controls and WAV downloads, and confirm
 everyone's consent before recording.
 
+## Device API keys
+
+Show **API key** only when `/app/info` reports `device_api_keys: true`. Request
+`include_api_key_scopes=true` on every registry page. Older servers ignore it.
+`api_key_scopes` is present only on a device with an active key. The server then
+answers `403 ACCESS_DENIED` to Basic Auth for that device, so `useSelectedDeviceLocked`
+gates device-scoped routes, the WebSocket, voice polling, pairing and the avatar.
+Register new device-scoped pages under `LockedDeviceRoute`. Any `ACCESS_DENIED`
+refreshes the registry, because a key can be issued outside the dashboard.
+
+The generate and rotate responses carry the secret once. Keep it in the open
+dialog's state. Never return it from a mutation, cache, log or store it. Confirm
+before generating, rotating and revoking.
+
 ## Device Chatwoot config
 
 Offer automatic inbox setup only when `/app/info` reports `chatwoot_device_auto_create`
