@@ -1,4 +1,5 @@
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { useSelectedDeviceLocked } from '@/hooks/use-devices'
 import { useWsStore, type WsStatus } from '@/lib/ws'
 import { cn } from '@/lib/utils'
 
@@ -16,14 +17,17 @@ const labels: Record<WsStatus, string> = {
 
 export function WsBadge() {
   const status = useWsStore((state) => state.status)
+  const label = useSelectedDeviceLocked()
+    ? 'Live updates unavailable for a protected device'
+    : labels[status]
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <span className="flex items-center px-1" aria-label={labels[status]}>
+        <span className="flex items-center px-1" aria-label={label}>
           <span className={cn('size-2.5 rounded-full', dotStyles[status])} />
         </span>
       </TooltipTrigger>
-      <TooltipContent>{labels[status]}</TooltipContent>
+      <TooltipContent>{label}</TooltipContent>
     </Tooltip>
   )
 }

@@ -18,6 +18,7 @@ class FakeSocket {
 
 describe('websocket credential transport', () => {
   afterEach(() => {
+    wsClient.setLocked(false)
     wsClient.stop()
     FakeSocket.opened = []
     vi.unstubAllGlobals()
@@ -76,6 +77,26 @@ describe('websocket credential transport', () => {
     FakeSocket.current.onopen?.()
     expect(queryClient.getQueryState(current)?.isInvalidated).toBe(true)
     expect(queryClient.getQueryState(other)?.isInvalidated).toBe(false)
+  })
+
+  it('stops retrying for a device with an API key and resumes after it is revoked', () => {
+    vi.useFakeTimers()
+    vi.stubGlobal('window', globalThis)
+    vi.stubGlobal('WebSocket', FakeSocket)
+    useConnection.setState({
+      status: 'connected',
+      baseUrl: 'https://example.com',
+      connectionId: 'one',
+    })
+    wsClient.sync()
+    FakeSocket.current.onclose?.()
+    wsClient.setLocked(true)
+    expect(useWsStore.getState().status).toBe('disconnected')
+    wsClient.sync()
+    vi.advanceTimersByTime(60_000)
+    expect(FakeSocket.opened).toHaveLength(1)
+    wsClient.setLocked(false)
+    expect(FakeSocket.opened).toHaveLength(2)
   })
 
   it('opens wss for an https server', () => {
