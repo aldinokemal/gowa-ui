@@ -17,13 +17,20 @@ class WsClient {
   private attempt = 0
   private desired = false
   private url = ''
+  private locked = false
+
+  /** A device with an API key refuses this dashboard's socket, so retrying cannot help. */
+  setLocked(locked: boolean): void {
+    this.locked = locked
+    this.sync()
+  }
 
   /** Reconcile the socket with the current connection + device selection. */
   sync(): void {
     const { status, baseUrl, username, password, allowInsecureHttp } = useConnection.getState()
     const deviceId = useDeviceStore.getState().selectedDeviceId
 
-    if (status !== 'connected' || !baseUrl) {
+    if (status !== 'connected' || !baseUrl || this.locked) {
       this.stop()
       return
     }

@@ -1,6 +1,7 @@
 import axios, { AxiosError, type AxiosResponse, type InternalAxiosRequestConfig } from 'axios'
 import type { ResponseData } from '@/api/types'
 import { basicAuthHeader, toApiError, TransportGuardError } from '@/lib/api-error'
+import { queryClient } from '@/lib/query-client'
 import { hasBasicCredentials, useConnection } from '@/stores/connection'
 import { useDeviceStore } from '@/stores/device'
 import { refusesInsecureCredentials } from '@/lib/url'
@@ -12,6 +13,8 @@ type GuardedConfig = InternalAxiosRequestConfig & { gowaConnectionId?: string | 
 function hasDeviceCredentials(data: unknown): boolean {
   if (!data || typeof data !== 'object') return false
   if ('webhook_secret' in data && data.webhook_secret) return true
+  // The response to a Device API key request carries the new secret.
+  if ('scopes' in data) return true
   // Chatwoot config saves; automatic inbox setup needs an administrator token.
   if ('api_token' in data && typeof data.api_token === 'string' && data.api_token) return true
   if ('webhook_headers' in data && data.webhook_headers && Object.keys(data.webhook_headers).length)
@@ -82,6 +85,11 @@ http.interceptors.response.use(
     // connected or logged in; that says nothing about the dashboard's credentials.
     if (apiError.status === 401 && apiError.code !== 'AUTHENTICATION_ERROR') {
       useConnection.getState().markUnauthorized()
+    }
+    // The device got an API key elsewhere. Refresh the registry so its pages say so.
+    if (apiError.status === 403 && apiError.code === 'ACCESS_DENIED') {
+      // Repeated refusals must not keep restarting a slow refresh.
+      void queryClient.invalidateQueries({ queryKey: ['devices'] }, { cancelRefetch: false })
     }
     return Promise.reject(apiError)
   },

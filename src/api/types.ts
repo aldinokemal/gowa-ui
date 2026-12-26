@@ -26,6 +26,8 @@ export interface RegistryDevice {
   jid?: string
   /** Opaque Blast sender identity. Absent for unpaired devices and older servers. */
   sender_ref?: string
+  /** Scopes of the active Device API key. Absent without a key and on older servers. */
+  api_key_scopes?: string[]
   created_at: string
 }
 
@@ -60,6 +62,8 @@ export interface AppInfo {
   custom_link_preview?: boolean
   /** v10: devices accept their own proxy. v9 silently drops proxy_url. */
   device_proxy?: boolean
+  /** Administrators can issue Device API keys: true needs Basic Auth and protected statics. */
+  device_api_keys?: boolean
   /** v10: device webhooks accept custom headers and several comma-separated URLs. */
   webhook_headers?: boolean
   /** Pairing accepts the phone number in JSON, keeping it out of URLs. */

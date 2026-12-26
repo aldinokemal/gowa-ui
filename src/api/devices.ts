@@ -17,7 +17,9 @@ const enc = encodeURIComponent
 
 export async function listDevices(offset = 0): Promise<ListPage<RegistryDevice>> {
   const response = await results<RegistryDevice[] | ListPage<RegistryDevice> | null>(
-    http.get('/devices', { params: { limit: 25, offset, include_sender_ref: true } }),
+    http.get('/devices', {
+      params: { limit: 25, offset, include_sender_ref: true, include_api_key_scopes: true },
+    }),
   )
   if (response === null || Array.isArray(response)) return listPage(response)
   if (!response?.pagination) throw new Error('Invalid pagination in device registry response')
@@ -57,6 +59,31 @@ export async function reconnectDevice(deviceId: string): Promise<void> {
 
 export async function deviceStatus(deviceId: string): Promise<DeviceStatus> {
   return results(http.get(`/devices/${enc(deviceId)}/status`))
+}
+
+/** The server returns api_key once and stores only its hash: never log, cache or persist it. */
+export interface IssuedDeviceApiKey {
+  device_id: string
+  api_key: string
+  scopes: string[]
+}
+
+export async function generateDeviceApiKey(
+  deviceId: string,
+  scopes: string[],
+): Promise<IssuedDeviceApiKey> {
+  return results(http.post(`/devices/${enc(deviceId)}/api-key`, { scopes }))
+}
+
+export async function rotateDeviceApiKey(
+  deviceId: string,
+  scopes: string[],
+): Promise<IssuedDeviceApiKey> {
+  return results(http.post(`/devices/${enc(deviceId)}/api-key/rotate`, { scopes }))
+}
+
+export async function revokeDeviceApiKey(deviceId: string): Promise<void> {
+  await http.delete(`/devices/${enc(deviceId)}/api-key`)
 }
 
 export interface DeviceWebhookConfig {

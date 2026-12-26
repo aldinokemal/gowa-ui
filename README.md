@@ -59,6 +59,21 @@ When `/app/info` reports `chat_mute: true`, open a direct or group conversation
 and choose **Chat actions → Notifications**. Mute for 8 hours, 1 week or always.
 Choose **Unmute** to turn notifications back on.
 
+## Device API keys
+
+When `/app/info` reports `device_api_keys: true`, open **Devices → Device
+actions → API key**. Choose the permissions, generate the key and copy it.
+The server shows it once. The dashboard keeps it only until you close the dialog.
+
+The device card then shows **Protected**. The dashboard signs in with Basic
+Auth, which cannot use a protected device, so its chats, sending, pairing and
+live updates stop here. You can still change its webhook, proxy and Chatwoot
+settings, or delete it.
+
+Use **Rotate key** to replace a leaked key or change its permissions. The
+device stays protected. **Revoke key** opens the device to Basic Auth and
+existing OAuth grants again. Older servers hide these controls.
+
 ## Chat labels
 
 When `/app/info` reports `labels: true`, open **Chats → Manage** to create,
@@ -214,8 +229,9 @@ to remove the server copy sooner. Recording is off by default and limited to
 On a v10 server, the device dashboard and device picker load the first 25 slots.
 Choose **Load more devices** to reach the next page. The dashboard keeps a saved
 device selection while it looks for that slot on later pages. Each registry
-page requests `GET /devices?include_sender_ref=true` for the Blast sender check.
-Older servers ignore this option and still support device selection.
+page requests `include_sender_ref=true` for the Blast sender check and
+`include_api_key_scopes=true` for protected devices. Older servers ignore
+these options and still support device selection.
 
 On a v9 server, the device registry and joined groups arrive as complete lists.
 The dashboard recognizes those response shapes automatically. Group search uses

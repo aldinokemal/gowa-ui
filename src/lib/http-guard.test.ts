@@ -4,18 +4,21 @@ import {
   type AxiosResponse,
   type InternalAxiosRequestConfig,
 } from 'axios'
-import { afterEach, describe, expect, it } from 'vitest'
+import { QueryObserver } from '@tanstack/react-query'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fetchStoredFile } from '@/api/app'
 import { saveChatwootConfig } from '@/api/chatwoot'
 import {
   addDevice,
   checkDeviceProxy,
+  generateDeviceApiKey,
   listDevices,
   setDeviceProxy,
   updateDeviceWebhook,
 } from '@/api/devices'
 import { TransportGuardError } from '@/lib/api-error'
 import { http } from '@/lib/http'
+import { queryClient } from '@/lib/query-client'
 import { useConnection } from '@/stores/connection'
 
 function jsonResponse(config: InternalAxiosRequestConfig, results: unknown): AxiosResponse {
@@ -112,6 +115,7 @@ describe('credential transport on ordinary requests', () => {
       updateDeviceWebhook('a', { webhook_headers: { Authorization: 'token' } }),
     ).rejects.toMatchObject(blocked)
     await expect(addDevice({ webhook_secret: 'secret' })).rejects.toMatchObject(blocked)
+    await expect(generateDeviceApiKey('a', ['whatsapp:read'])).rejects.toMatchObject(blocked)
     expect(calls).toBe(0)
     await updateDeviceWebhook('a', { webhook_events: 'message', webhook_headers: {} })
     await setDeviceProxy('a', 'http://proxy.example:8080')
@@ -260,5 +264,60 @@ describe('401 responses', () => {
 
     await expect(listDevices()).rejects.toMatchObject({ code: 'AUTHENTICATION_ERROR' })
     expect(useConnection.getState().status).toBe('connected')
+  })
+})
+
+describe('403 responses', () => {
+  const originalAdapter = http.defaults.adapter
+
+  afterEach(() => {
+    http.defaults.adapter = originalAdapter
+    queryClient.clear()
+    useConnection.setState({ baseUrl: null, connectionId: null, status: 'booting' })
+  })
+
+  it('refreshes the registry when a device turns out to need its API key', async () => {
+    const devices = ['devices', 'conn']
+    let code = 'CROSS_SITE_REQUEST_BLOCKED'
+    http.defaults.adapter = async (config) => {
+      const response = { data: { code }, status: 403, statusText: '', headers: {}, config }
+      throw new AxiosError('Request failed', 'ERR_BAD_REQUEST', config, null, response)
+    }
+    useConnection.setState({
+      status: 'connected',
+      baseUrl: 'https://a.example',
+      connectionId: 'conn',
+    })
+    queryClient.setQueryData(devices, [])
+    await expect(http.get('/chats')).rejects.toMatchObject({ code })
+    expect(queryClient.getQueryState(devices)?.isInvalidated).toBe(false)
+    code = 'ACCESS_DENIED'
+    await expect(http.get('/chats')).rejects.toMatchObject({ code })
+    expect(queryClient.getQueryState(devices)?.isInvalidated).toBe(true)
+  })
+
+  it('keeps one registry refresh running while a poll is refused repeatedly', async () => {
+    http.defaults.adapter = async (config) => {
+      const data = { code: 'ACCESS_DENIED' }
+      const response = { data, status: 403, statusText: '', headers: {}, config }
+      throw new AxiosError('Request failed', 'ERR_BAD_REQUEST', config, null, response)
+    }
+    useConnection.setState({
+      status: 'connected',
+      baseUrl: 'https://a.example',
+      connectionId: 'conn',
+    })
+    const refresh = vi.fn(() => new Promise<never>(() => {}))
+    const observer = new QueryObserver(queryClient, {
+      queryKey: ['devices', 'conn'],
+      queryFn: refresh,
+      initialData: [],
+      staleTime: Infinity,
+    })
+    const stop = observer.subscribe(() => {})
+    await expect(http.get('/chats')).rejects.toMatchObject({ status: 403 })
+    await expect(http.get('/chats')).rejects.toMatchObject({ status: 403 })
+    stop()
+    expect(refresh).toHaveBeenCalledTimes(1)
   })
 })
