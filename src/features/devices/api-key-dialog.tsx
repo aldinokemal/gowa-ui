@@ -93,7 +93,8 @@ export function DeviceApiKeyDialog({
   const issue = useMutation({
     mutationFn: async (scopes: string[]) => {
       assertActiveConnection(connectionId)
-      const send = device.api_key_scopes ? rotateDeviceApiKey : generateDeviceApiKey
+      // Send what was confirmed. A key issued elsewhere meanwhile must not turn this into a rotation.
+      const send = action === 'rotate' ? rotateDeviceApiKey : generateDeviceApiKey
       // Not returned, because the mutation cache would keep it.
       setSecret((await send(device.id, scopes)).api_key)
     },
