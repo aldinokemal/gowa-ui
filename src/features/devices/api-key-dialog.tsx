@@ -158,7 +158,9 @@ export function DeviceApiKeyDialog({
                 setScopes(selected)
                 ask(device.api_key_scopes ? 'rotate' : 'generate')
               }}
-              onRevoke={() => ask('revoke')}
+              onRevoke={() => {
+                ask('revoke')
+              }}
             />
           )}
         </DialogContent>
@@ -173,7 +175,10 @@ export function DeviceApiKeyDialog({
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
-              onClick={() => (action === 'revoke' ? revoke.mutate() : issue.mutate(scopes))}
+              onClick={() => {
+                if (action === 'revoke') revoke.mutate()
+                else issue.mutate(scopes)
+              }}
               className={
                 action === 'generate'
                   ? undefined
@@ -243,11 +248,11 @@ export function PermissionForm({
               className="mt-0.5"
               aria-describedby={`${scope}-hint`}
               checked={selected.includes(scope)}
-              onCheckedChange={(checked) =>
+              onCheckedChange={(checked) => {
                 setSelected((scopes) =>
                   checked ? [...scopes, scope] : scopes.filter((item) => item !== scope),
                 )
-              }
+              }}
             />
             <div className="flex flex-col gap-0.5">
               <Label htmlFor={scope}>{label}</Label>

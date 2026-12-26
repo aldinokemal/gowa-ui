@@ -210,7 +210,11 @@ export function DeviceCard({
                 </DropdownMenuItem>
               )}
               {apiKeysSupported && (
-                <DropdownMenuItem onClick={() => setApiKeyOpen(true)}>
+                <DropdownMenuItem
+                  onClick={() => {
+                    setApiKeyOpen(true)
+                  }}
+                >
                   <ShieldCheck className="size-4" /> API key
                 </DropdownMenuItem>
               )}
