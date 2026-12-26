@@ -4,7 +4,8 @@ import {
   type AxiosResponse,
   type InternalAxiosRequestConfig,
 } from 'axios'
-import { afterEach, describe, expect, it } from 'vitest'
+import { QueryObserver } from '@tanstack/react-query'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fetchStoredFile } from '@/api/app'
 import { saveChatwootConfig } from '@/api/chatwoot'
 import {
@@ -293,5 +294,30 @@ describe('403 responses', () => {
     code = 'ACCESS_DENIED'
     await expect(http.get('/chats')).rejects.toMatchObject({ code })
     expect(queryClient.getQueryState(devices)?.isInvalidated).toBe(true)
+  })
+
+  it('keeps one registry refresh running while a poll is refused repeatedly', async () => {
+    http.defaults.adapter = async (config) => {
+      const data = { code: 'ACCESS_DENIED' }
+      const response = { data, status: 403, statusText: '', headers: {}, config }
+      throw new AxiosError('Request failed', 'ERR_BAD_REQUEST', config, null, response)
+    }
+    useConnection.setState({
+      status: 'connected',
+      baseUrl: 'https://a.example',
+      connectionId: 'conn',
+    })
+    const refresh = vi.fn(() => new Promise<never>(() => {}))
+    const observer = new QueryObserver(queryClient, {
+      queryKey: ['devices', 'conn'],
+      queryFn: refresh,
+      initialData: [],
+      staleTime: Infinity,
+    })
+    const stop = observer.subscribe(() => {})
+    await expect(http.get('/chats')).rejects.toMatchObject({ status: 403 })
+    await expect(http.get('/chats')).rejects.toMatchObject({ status: 403 })
+    stop()
+    expect(refresh).toHaveBeenCalledTimes(1)
   })
 })

@@ -12,6 +12,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { toApiError } from '@/lib/api-error'
+import { useSelectedDeviceLocked } from '@/hooks/use-devices'
 import { onWsEvent } from '@/lib/events'
 import { useDeviceStore } from '@/stores/device'
 
@@ -24,7 +25,9 @@ export function PasskeyDialog() {
   const [prompt, setPrompt] = useState<PasskeyPrompt | null>(null)
   const [confirming, setConfirming] = useState(false)
 
-  const deviceId = useDeviceStore((state) => state.selectedDeviceId)
+  const selectedId = useDeviceStore((state) => state.selectedDeviceId)
+  // The server refuses the confirmation once the device has an API key.
+  const deviceId = useSelectedDeviceLocked() ? null : selectedId
 
   useEffect(() => {
     setPrompt(null)

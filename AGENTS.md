@@ -121,8 +121,10 @@ Show **API key** only when `/app/info` reports `device_api_keys: true`. Request
 `api_key_scopes` is present only on a device with an active key. The server then
 answers `403 ACCESS_DENIED` to Basic Auth for that device, so `useSelectedDeviceLocked`
 gates device-scoped routes, the WebSocket, voice polling, pairing and the avatar.
-Register new device-scoped pages under `LockedDeviceRoute`. Any `ACCESS_DENIED`
-refreshes the registry, because a key can be issued outside the dashboard.
+Register new device-scoped pages under `LockedDeviceRoute`, which waits for the
+first registry answer. Any `ACCESS_DENIED` refreshes the registry, because a key
+can be issued outside the dashboard. While the selected device is locked, poll the
+registry so a key revoked elsewhere reopens it.
 
 The generate and rotate responses carry the secret once. Keep it in the open
 dialog's state. Never return it from a mutation, cache, log or store it. Confirm

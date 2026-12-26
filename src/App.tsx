@@ -4,7 +4,7 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import { toast } from 'sonner'
 import { AppShell } from '@/components/layout/app-shell'
 import { LockedDeviceRoute } from '@/hooks/use-device-guard'
-import { forgetRemovedDevice, useSelectedDeviceLocked } from '@/hooks/use-devices'
+import { forgetRemovedDevice, useDevices, useSelectedDeviceLocked } from '@/hooks/use-devices'
 import { onWsEvent } from '@/lib/events'
 import { wsClient } from '@/lib/ws'
 import { useConnection } from '@/stores/connection'
@@ -38,7 +38,9 @@ function useBootstrap() {
     }
   }, [])
 
-  const locked = useSelectedDeviceLocked()
+  const locked = !!useSelectedDeviceLocked()
+  // The lock stops the socket, so nothing else reports a key revoked elsewhere.
+  useDevices(locked && 15_000)
   useEffect(() => {
     wsClient.setLocked(locked)
   }, [locked])

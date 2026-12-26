@@ -88,7 +88,8 @@ http.interceptors.response.use(
     }
     // The device got an API key elsewhere. Refresh the registry so its pages say so.
     if (apiError.status === 403 && apiError.code === 'ACCESS_DENIED') {
-      void queryClient.invalidateQueries({ queryKey: ['devices'] })
+      // Repeated refusals must not keep restarting a slow refresh.
+      void queryClient.invalidateQueries({ queryKey: ['devices'] }, { cancelRefetch: false })
     }
     return Promise.reject(apiError)
   },

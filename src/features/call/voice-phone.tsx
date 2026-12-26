@@ -100,7 +100,7 @@ export function VoicePhone() {
   const device = useSelectedDevice()
   const connectionId = useConnection((state) => state.connectionId)
   const locked = useSelectedDeviceLocked()
-  if (!info?.voice_calls || !device || !connectionId || locked) return null
+  if (!info?.voice_calls || !device || !connectionId || locked !== false) return null
   return (
     <PhoneSession
       key={JSON.stringify([connectionId, device])}

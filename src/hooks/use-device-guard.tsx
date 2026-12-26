@@ -1,4 +1,4 @@
-import { ShieldCheck, Smartphone } from 'lucide-react'
+import { Loader2, ShieldCheck, Smartphone } from 'lucide-react'
 import { Link, Outlet } from 'react-router-dom'
 import { EmptyState } from '@/components/shared/empty-state'
 import { Button } from '@/components/ui/button'
@@ -23,7 +23,10 @@ export function useSelectedDevice(): string | null {
 /** Wraps device-scoped routes and explains why a device with an API key cannot be used here. */
 export function LockedDeviceRoute() {
   const device = useSelectedDevice()
-  if (!useSelectedDeviceLocked()) return <Outlet />
+  const locked = useSelectedDeviceLocked()
+  if (locked === undefined)
+    return <Loader2 className="text-muted-foreground mx-auto size-6 animate-spin" />
+  if (!locked) return <Outlet />
   return (
     <EmptyState
       icon={ShieldCheck}

@@ -25,12 +25,13 @@ const device: RegistryDevice = {
 }
 const locked = { ...device, api_key_scopes: ['whatsapp:read'] }
 
-function renderPage(row: RegistryDevice) {
+function renderPage(row?: RegistryDevice) {
   const client = new QueryClient()
-  client.setQueryData(scopedQueryKey(['devices'], 'example'), {
-    pages: [{ data: [row] }],
-    pageParams: [0],
-  })
+  if (row)
+    client.setQueryData(scopedQueryKey(['devices'], 'example'), {
+      pages: [{ data: [row] }],
+      pageParams: [0],
+    })
   return renderToStaticMarkup(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={['/chats']}>
@@ -60,6 +61,12 @@ describe('devices with an API key', () => {
     expect(page).toContain('sales is protected by an API key')
     // Only the selected device decides.
     expect(renderPage({ ...locked, id: 'support' })).toContain('Stored chats')
+  })
+
+  it('waits for the registry before opening a page', () => {
+    const page = renderPage()
+    expect(page).not.toContain('Stored chats')
+    expect(page).not.toContain('protected by an API key')
   })
 
   it('marks the card and removes pairing, which needs the key', () => {
