@@ -179,7 +179,7 @@ export function DeleteForm({ messageId }: MessageActionProps) {
   return (
     <MessageActionForm
       messageId={messageId}
-      submitLabel="Delete for everyone"
+      submitLabel="Delete for me"
       successMessage="Message deleted"
       request={(id, phone) => deleteRequest(id, { phone })}
     />
