@@ -57,7 +57,7 @@ export function MessageMedia({ message, deviceId }: { message: MessageInfo; devi
     <div className="mt-1">
       {type === 'image' ? (
         <img src={src} alt={query.data.filename} className="max-h-64 rounded-md" />
-      ) : type === 'video' ? (
+      ) : type === 'video' || type === 'video_note' ? (
         <video src={src} controls className="max-h-64 rounded-md" />
       ) : type === 'audio' ? (
         <audio src={src} controls />
