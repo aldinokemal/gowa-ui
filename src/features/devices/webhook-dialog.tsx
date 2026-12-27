@@ -196,10 +196,15 @@ function WebhookForm({
         <Label htmlFor="device-webhook-events">Events (optional)</Label>
         <Input
           id="device-webhook-events"
-          placeholder="comma-separated; empty forwards all events"
+          placeholder="message, message.ack"
+          aria-describedby="device-webhook-events-hint"
           value={events}
           onChange={(event) => setEvents(event.target.value)}
         />
+        <p id="device-webhook-events-hint" className="text-muted-foreground text-xs">
+          Leave blank to use the global filter. To receive login QR codes, the active filter must
+          list <code>device.qr</code>.
+        </p>
       </div>
       {v10Webhooks && (
         <div className="flex flex-col gap-2">
