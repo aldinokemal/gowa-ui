@@ -27,6 +27,12 @@ The dashboard talks to gowa from the browser, so the server needs a few cross-or
 - **WebSocket auth** — `/ws?device_id=<id>&authorization=<base64(user:pass)>`. Browsers can't set headers on WebSocket connections, so the credential goes in the query string — use TLS.
 - **Server info** — `GET /app/info` (version, media size limits).
 
+## Reactions and channel polls
+
+In **Messaging → Act on a message → React**, enter an emoji to send it. To remove your reaction, check **Remove my reaction** and select **Remove reaction**.
+
+GOWA v10.11.0 supports reactions on a channel's latest 100 posts. You can post a poll to a channel, but voting is available only in chats and groups.
+
 ## GOWA v10.6.0
 
 Use gowa-ui 1.19.0 with the signed v0.2.0 worker for [one-to-one video](#one-to-one-video-experimental).

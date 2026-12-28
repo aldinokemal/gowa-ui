@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { composeJid, isStatus } from './jid'
+import { composeJid, isNewsletter, isStatus } from './jid'
 
 describe('composeJid', () => {
   it('appends the user suffix', () => {
@@ -34,4 +34,20 @@ describe('isStatus', () => {
     expect(isStatus('status')).toBe(true)
     expect(isStatus('user')).toBe(false)
   })
+})
+
+it('recognizes both a selected channel and a pasted channel JID', () => {
+  expect(isNewsletter('', 'newsletter')).toBe(true)
+  expect(isNewsletter('123', 'newsletter')).toBe(true)
+  expect(isNewsletter(' 123@newsletter ', 'user')).toBe(true)
+  expect(isNewsletter('123', 'user')).toBe(false)
+  expect(isNewsletter('123@g.us', 'group')).toBe(false)
+})
+
+it('uses the composed JID when the pasted address overrides the selected type', () => {
+  expect(isNewsletter(' 123@g.us ', 'newsletter')).toBe(false)
+  expect(isNewsletter('123@s.whatsapp.net', 'newsletter')).toBe(false)
+  expect(isNewsletter('123@newsletter', 'group')).toBe(true)
+  expect(isNewsletter('123@newsletter', 'status')).toBe(false)
+  expect(isNewsletter('  ', 'newsletter')).toBe(true)
 })

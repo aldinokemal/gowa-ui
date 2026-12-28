@@ -9,6 +9,7 @@ import { Switch } from '@/components/ui/switch'
 import { MediaQualityField } from '@/features/send/media-quality-field'
 import { useActionMutation } from '@/hooks/use-action-mutation'
 import { useAppInfo } from '@/hooks/use-app-info'
+import { isNewsletter } from '@/lib/jid'
 import { useRecipientJid, useRecipientStore } from '@/stores/recipient'
 import { ScheduleFields } from '@/features/send/schedule-fields'
 import { useScheduleDraft } from '@/features/send/use-schedule-draft'
@@ -17,14 +18,16 @@ import { useAllowReshare } from '@/features/send/use-allow-reshare'
 export function SendVideoForm() {
   const jid = useRecipientJid()
   const supportsNotes = useAppInfo().data?.video_note === true
-  const newsletter = useRecipientStore((state) => state.recipient.type === 'newsletter')
+  const newsletter = useRecipientStore(({ recipient }) =>
+    isNewsletter(recipient.phone, recipient.type),
+  )
   const [asNote, setAsNote] = useState(false)
   const [source, setSource] = useState<FileOrUrl>({ url: '' })
   const [caption, setCaption] = useState('')
   const [viewOnce, setViewOnce] = useState(false)
   const { statusRecipient, allowReshare, setAllowReshare } = useAllowReshare()
   const canSendNote =
-    supportsNotes && !statusRecipient && !newsletter && !/@(newsletter|broadcast)$/.test(jid)
+    supportsNotes && !statusRecipient && !newsletter && !jid.endsWith('@broadcast')
   const blocked = asNote && !canSendNote
   const [quality, setQuality] = useState<MediaQuality>('standard')
   const [gifPlayback, setGifPlayback] = useState(false)
