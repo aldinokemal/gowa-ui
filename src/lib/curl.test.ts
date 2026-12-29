@@ -31,9 +31,11 @@ describe('shellQuote', () => {
 })
 
 describe('toCurl', () => {
-  it('renders method, url, auth and a json body indented under -d', () => {
-    const credentials = `${base.username}:${base.password}`
-    expect(toCurl(textRequest, base)).toBe(
+  const connections = [base, { ...base, username: 'other-user', password: 'other test password' }]
+
+  it.each(connections)('renders the URL, auth for $username and indented JSON', (options) => {
+    const credentials = `${options.username}:${options.password}`
+    expect(toCurl(textRequest, options)).toBe(
       [
         "curl -X POST 'http://localhost:3000/send/message' \\",
         `  -u '${credentials}' \\`,
@@ -46,10 +48,10 @@ describe('toCurl', () => {
     )
   })
 
-  it('masks the password unless secrets are revealed', () => {
-    const masked = toCurl(textRequest, { ...base, revealSecrets: false })
-    expect(masked).toContain(`-u '${base.username}:••••••••'`)
-    expect(masked).not.toContain(base.password)
+  it.each(connections)('masks the password for $username unless revealed', (options) => {
+    const masked = toCurl(textRequest, { ...options, revealSecrets: false })
+    expect(masked).toContain(`-u '${options.username}:••••••••'`)
+    expect(masked).not.toContain(options.password)
   })
 
   it('omits auth entirely when no credentials are configured', () => {
