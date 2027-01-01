@@ -16,7 +16,11 @@ export function useStatusPost() {
   const [asGroupStatus, setAsGroupStatus] = useState(false)
   const [allowReshare, setAllowReshare] = useState(false)
   const statusPost = ownStatus || (canPostToGroup && asGroupStatus)
-  if (asGroupStatus && !canPostToGroup) setAsGroupStatus(false)
+  if (asGroupStatus && !canPostToGroup) {
+    setAsGroupStatus(false)
+    // Leaving for the account's own Status is a new audience, not the same post.
+    setAllowReshare(false)
+  }
   if (allowReshare && !statusPost) setAllowReshare(false)
   return {
     statusPost,

@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { useState } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import type { MessageInfo } from '@/api/chat'
@@ -8,6 +9,7 @@ import { MessageBubble } from '@/features/chat/message-view'
 import { SendAudioForm } from '@/features/send/audio-form'
 import { SendImageForm } from '@/features/send/image-form'
 import { SendTextForm } from '@/features/send/text-form'
+import { useStatusPost } from '@/features/send/use-status-post'
 import { SendVideoForm } from '@/features/send/video-form'
 import { composeJid } from '@/lib/jid'
 import type { Recipient } from '@/stores/recipient'
@@ -67,6 +69,32 @@ describe('group status', () => {
       Object.fromEntries(formFields(videoRequest({ ...payload, as_note: true }).form ?? {})),
     ).not.toHaveProperty('as_group_status')
     expect(textRequest({ phone: GROUP, message: 'hi' }).json).not.toHaveProperty('as_group_status')
+  })
+
+  it('asks about resharing again when the audience changes', () => {
+    Object.assign(recipient, { phone: GROUP, type: 'group' })
+    const steps = [
+      (post: ReturnType<typeof useStatusPost>) => {
+        post.setAsGroupStatus(true)
+        post.setAllowReshare(true)
+      },
+      () => Object.assign(recipient, { phone: '', type: 'status' }),
+    ]
+    const seen: [statusPost: boolean, allowReshare: boolean][] = []
+    // An update during render runs Probe again, so each step acts on the state before it.
+    function Probe() {
+      const post = useStatusPost()
+      const [step, setStep] = useState(0)
+      seen.push([post.statusPost, post.allowReshare])
+      if (step < steps.length) {
+        steps[step](post)
+        setStep(step + 1)
+      }
+      return null
+    }
+    render(<Probe />, { group_status: true })
+    expect(seen).toContainEqual([true, true])
+    expect(seen.at(-1)).toEqual([true, false])
   })
 
   it('is labelled in a conversation', () => {
