@@ -13,7 +13,8 @@ import { isNewsletter } from '@/lib/jid'
 import { useRecipientJid, useRecipientStore } from '@/stores/recipient'
 import { ScheduleFields } from '@/features/send/schedule-fields'
 import { useScheduleDraft } from '@/features/send/use-schedule-draft'
-import { useAllowReshare } from '@/features/send/use-allow-reshare'
+import { GroupStatusSwitch } from '@/features/send/group-status-switch'
+import { useStatusPost } from '@/features/send/use-status-post'
 
 export function SendVideoForm() {
   const jid = useRecipientJid()
@@ -25,22 +26,36 @@ export function SendVideoForm() {
   const [source, setSource] = useState<FileOrUrl>({ url: '' })
   const [caption, setCaption] = useState('')
   const [viewOnce, setViewOnce] = useState(false)
-  const { statusRecipient, allowReshare, setAllowReshare } = useAllowReshare()
-  const canSendNote =
-    supportsNotes && !statusRecipient && !newsletter && !jid.endsWith('@broadcast')
+  const {
+    statusPost,
+    canPostToGroup,
+    asGroupStatus,
+    setAsGroupStatus,
+    allowReshare,
+    setAllowReshare,
+  } = useStatusPost()
+  const canSendNote = supportsNotes && !statusPost && !newsletter && !jid.endsWith('@broadcast')
   const blocked = asNote && !canSendNote
   const [quality, setQuality] = useState<MediaQuality>('standard')
   const [gifPlayback, setGifPlayback] = useState(false)
   const { draft, patch, reset: resetSchedule } = useScheduleDraft()
 
   const mutation = useActionMutation(sendVideo, {
-    successMessage: (r) => (r.schedule_id ? r.status : asNote ? 'Video note sent' : 'Video sent'),
+    successMessage: (r) =>
+      r.schedule_id
+        ? r.status
+        : asNote
+          ? 'Video note sent'
+          : asGroupStatus
+            ? 'Group status posted'
+            : 'Video sent',
     onSuccess: () => {
       setSource({ url: '' })
       setCaption('')
       setAsNote(false)
       setViewOnce(false)
       setAllowReshare(false)
+      setAsGroupStatus(false)
       setQuality('standard')
       setGifPlayback(false)
       resetSchedule()
@@ -53,8 +68,9 @@ export function SendVideoForm() {
     fileUrl: source.url || undefined,
     as_note: asNote,
     caption,
-    view_once: viewOnce,
+    view_once: viewOnce && !asGroupStatus,
     allow_reshare: allowReshare || undefined,
+    as_group_status: asGroupStatus || undefined,
     quality,
     gif_playback: gifPlayback,
     // view_once messages cannot be forwarded per the WhatsApp protocol
@@ -93,11 +109,16 @@ export function SendVideoForm() {
               onChange={(event) => setCaption(event.target.value)}
             />
           </div>
-          <label className="flex items-center gap-2 text-sm">
-            <Switch checked={viewOnce} onCheckedChange={setViewOnce} />
-            View once
-          </label>
-          {statusRecipient && (
+          {canPostToGroup && (
+            <GroupStatusSwitch checked={asGroupStatus} onCheckedChange={setAsGroupStatus} />
+          )}
+          {!asGroupStatus && (
+            <label className="flex items-center gap-2 text-sm">
+              <Switch checked={viewOnce} onCheckedChange={setViewOnce} />
+              View once
+            </label>
+          )}
+          {statusPost && (
             <label className="flex items-center gap-2 text-sm">
               <Switch checked={allowReshare} onCheckedChange={setAllowReshare} />
               Allow resharing
@@ -112,7 +133,9 @@ export function SendVideoForm() {
       <MediaQualityField value={quality} onChange={setQuality} />
       <ScheduleFields draft={draft} patch={patch} />
       <FormActions
-        submitLabel={asNote ? 'Send video note' : 'Send video'}
+        submitLabel={
+          asNote ? 'Send video note' : asGroupStatus ? 'Post group status' : 'Send video'
+        }
         pending={mutation.isPending}
         disabled={!jid || blocked}
         request={videoRequest(payload)}

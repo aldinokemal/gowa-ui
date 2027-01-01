@@ -38,7 +38,7 @@ export interface MessageInfo {
   is_from_me: boolean
   media_type: string
   reactions?: ReactionInfo[]
-  /** JSON such as {"replied_to_id":"3EB0..."} when the message is a reply. */
+  /** JSON with "replied_to_id" for a reply and "is_group_status" for a status posted to the group. */
   context_metadata?: string
   filename: string
   url: string

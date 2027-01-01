@@ -59,6 +59,19 @@ The switch requires `results.video_note: true` in `GET /app/info`. Video notes
 appear as round videos. They cannot include a caption, View once or GIF
 playback, and cannot go to a channel or Status.
 
+## Group status
+
+In **Messaging → Compose**, choose a group, open **Text**, **Image** or
+**Video** and turn on **Post as group status**. Only that group's members see
+the status, for 24 hours. Text colors, fonts and **Allow resharing** work as they
+do for your own Status. Replies, View once and video notes are unavailable.
+You can also schedule it.
+
+The switch requires `results.group_status: true` in `GET /app/info`. In a group
+where only admins can send messages, the account must be an admin. **Chats**
+labels these posts **Group status**. To remove one, use its message ID in
+**Messaging → Act on a message → Revoke**.
+
 ## Chat notifications
 
 When `/app/info` reports `chat_mute: true`, open a direct or group conversation

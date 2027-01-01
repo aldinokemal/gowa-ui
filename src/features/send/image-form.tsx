@@ -11,24 +11,34 @@ import { useActionMutation } from '@/hooks/use-action-mutation'
 import { useRecipientJid } from '@/stores/recipient'
 import { ScheduleFields } from '@/features/send/schedule-fields'
 import { useScheduleDraft } from '@/features/send/use-schedule-draft'
-import { useAllowReshare } from '@/features/send/use-allow-reshare'
+import { GroupStatusSwitch } from '@/features/send/group-status-switch'
+import { useStatusPost } from '@/features/send/use-status-post'
 
 export function SendImageForm() {
   const jid = useRecipientJid()
   const [source, setSource] = useState<FileOrUrl>({ url: '' })
   const [caption, setCaption] = useState('')
   const [viewOnce, setViewOnce] = useState(false)
-  const { statusRecipient, allowReshare, setAllowReshare } = useAllowReshare()
+  const {
+    statusPost,
+    canPostToGroup,
+    asGroupStatus,
+    setAsGroupStatus,
+    allowReshare,
+    setAllowReshare,
+  } = useStatusPost()
   const [quality, setQuality] = useState<MediaQuality>('standard')
   const { draft, patch, reset: resetSchedule } = useScheduleDraft()
 
   const mutation = useActionMutation(sendImage, {
-    successMessage: (r) => (r.schedule_id ? r.status : 'Image sent'),
+    successMessage: (r) =>
+      r.schedule_id ? r.status : asGroupStatus ? 'Group status posted' : 'Image sent',
     onSuccess: () => {
       setSource({ url: '' })
       setCaption('')
       setViewOnce(false)
       setAllowReshare(false)
+      setAsGroupStatus(false)
       setQuality('standard')
       resetSchedule()
     },
@@ -39,8 +49,9 @@ export function SendImageForm() {
     file: source.file,
     fileUrl: source.url || undefined,
     caption,
-    view_once: viewOnce,
+    view_once: viewOnce && !asGroupStatus,
     allow_reshare: allowReshare || undefined,
+    as_group_status: asGroupStatus || undefined,
     quality,
     // view_once messages cannot be forwarded per the WhatsApp protocol
     is_forwarded: false,
@@ -63,11 +74,16 @@ export function SendImageForm() {
           onChange={(event) => setCaption(event.target.value)}
         />
       </div>
-      <label className="flex items-center gap-2 text-sm">
-        <Switch checked={viewOnce} onCheckedChange={setViewOnce} />
-        View once
-      </label>
-      {statusRecipient && (
+      {canPostToGroup && (
+        <GroupStatusSwitch checked={asGroupStatus} onCheckedChange={setAsGroupStatus} />
+      )}
+      {!asGroupStatus && (
+        <label className="flex items-center gap-2 text-sm">
+          <Switch checked={viewOnce} onCheckedChange={setViewOnce} />
+          View once
+        </label>
+      )}
+      {statusPost && (
         <label className="flex items-center gap-2 text-sm">
           <Switch checked={allowReshare} onCheckedChange={setAllowReshare} />
           Allow resharing
@@ -76,7 +92,7 @@ export function SendImageForm() {
       <MediaQualityField value={quality} onChange={setQuality} />
       <ScheduleFields draft={draft} patch={patch} />
       <FormActions
-        submitLabel="Send image"
+        submitLabel={asGroupStatus ? 'Post group status' : 'Send image'}
         pending={mutation.isPending}
         disabled={!jid}
         request={imageRequest(payload)}

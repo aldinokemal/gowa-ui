@@ -51,8 +51,10 @@ export interface TextPayload extends ScheduleFields {
   reply_message_id?: string
   is_forwarded?: boolean
   duration?: number
-  /** status@broadcast only: let viewers reshare the status */
+  /** Status posts only: let viewers reshare the status */
   allow_reshare?: boolean
+  /** Group recipient only: post as a 24-hour status of that group */
+  as_group_status?: boolean
 }
 
 export function textRequest(payload: TextPayload): ApiRequest {
@@ -84,6 +86,7 @@ function mediaQualityFields(quality?: MediaQuality, compress?: boolean) {
 export type ImagePayload = MediaPayload & {
   view_once?: boolean
   allow_reshare?: boolean
+  as_group_status?: boolean
   compress?: boolean
   quality?: MediaQuality
 }
@@ -100,6 +103,7 @@ export function imageRequest(p: ImagePayload): ApiRequest {
         image_url: p.fileUrl,
         view_once: p.view_once,
         allow_reshare: p.allow_reshare,
+        as_group_status: p.as_group_status,
         ...mediaQualityFields(p.quality, p.compress),
         is_forwarded: p.is_forwarded,
         reply_message_id: p.reply_message_id,
@@ -140,6 +144,7 @@ export function sendFile(p: MediaPayload): Promise<SendResult> {
 export type VideoPayload = MediaPayload & {
   view_once?: boolean
   allow_reshare?: boolean
+  as_group_status?: boolean
   compress?: boolean
   quality?: MediaQuality
   gif_playback?: boolean
@@ -161,6 +166,7 @@ export function videoRequest(p: VideoPayload): ApiRequest {
               caption: p.caption,
               view_once: p.view_once,
               allow_reshare: p.allow_reshare,
+              as_group_status: p.as_group_status,
               gif_playback: p.gif_playback,
             }),
         ...mediaQualityFields(p.quality, p.compress),

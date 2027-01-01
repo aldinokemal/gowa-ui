@@ -1,7 +1,7 @@
 import { CallButton } from '@/features/call/voice-phone'
 import { useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { History, Loader2, Send } from 'lucide-react'
+import { CircleDashed, History, Loader2, Send } from 'lucide-react'
 import {
   getChatMessages,
   requestChatHistory,
@@ -46,16 +46,18 @@ function dayKey(timestamp: string): string {
   return new Date(timestamp).toDateString()
 }
 
-function repliedToId(message: MessageInfo): string | undefined {
-  if (!message.context_metadata) return undefined
+function messageContext(message: MessageInfo): {
+  replied_to_id?: string
+  is_group_status?: boolean
+} {
   try {
-    return (JSON.parse(message.context_metadata) as { replied_to_id?: string }).replied_to_id
+    return JSON.parse(message.context_metadata || '{}')
   } catch {
-    return undefined
+    return {}
   }
 }
 
-function MessageBubble({
+export function MessageBubble({
   message,
   quoted,
   deviceId,
@@ -77,6 +79,12 @@ function MessageBubble({
         {!message.is_from_me && (
           <p className="text-muted-foreground mb-0.5 font-mono text-xs">
             {senderDisplayName(message)}
+          </p>
+        )}
+        {messageContext(message).is_group_status && (
+          <p className="text-muted-foreground mb-0.5 flex items-center gap-1 text-xs">
+            <CircleDashed className="size-3" aria-hidden />
+            Group status
           </p>
         )}
         {quoted !== undefined && (
@@ -184,7 +192,7 @@ export function MessageView({
   )
 
   const replyTarget = (message: MessageInfo) => {
-    const id = repliedToId(message)
+    const id = messageContext(message).replied_to_id
     return id === undefined ? undefined : (messagesById.get(id) ?? null)
   }
 
@@ -290,7 +298,7 @@ export function MessageView({
         </ScrollArea>
       </div>
 
-      <div className="text-muted-foreground flex items-center justify-between text-xs">
+      <div className="text-muted-foreground flex flex-wrap items-center justify-between gap-1 text-xs">
         <span>{total} messages</span>
         <div className="flex gap-1">
           {total > 0 && offset + PAGE_SIZE >= total && (
