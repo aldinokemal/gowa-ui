@@ -12,6 +12,7 @@ import { useRecipientJid } from '@/stores/recipient'
 import { ScheduleFields } from '@/features/send/schedule-fields'
 import { useScheduleDraft } from '@/features/send/use-schedule-draft'
 import { GroupStatusSwitch } from '@/features/send/group-status-switch'
+import { sameDraft } from '@/features/send/same-draft'
 import { useStatusPost } from '@/features/send/use-status-post'
 
 export function SendImageForm() {
@@ -31,9 +32,10 @@ export function SendImageForm() {
   const { draft, patch, reset: resetSchedule } = useScheduleDraft()
 
   const mutation = useActionMutation(sendImage, {
-    successMessage: (r) =>
-      r.schedule_id ? r.status : asGroupStatus ? 'Group status posted' : 'Image sent',
-    onSuccess: () => {
+    successMessage: (r, sent) =>
+      r.schedule_id ? r.status : sent.as_group_status ? 'Group status posted' : 'Image sent',
+    onSuccess: (_result, sent) => {
+      if (!sameDraft(sent, payload)) return
       setSource({ url: '' })
       setCaption('')
       setViewOnce(false)

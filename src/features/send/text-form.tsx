@@ -56,8 +56,8 @@ export function SendTextForm() {
   }
 
   const mutation = useActionMutation(sendText, {
-    successMessage: (r) =>
-      r.schedule_id ? r.status : asGroupStatus ? 'Group status posted' : 'Message sent',
+    successMessage: (r, sent) =>
+      r.schedule_id ? r.status : sent.as_group_status ? 'Group status posted' : 'Message sent',
     onSuccess: (_result, sent) => {
       if (JSON.stringify(sent) !== JSON.stringify(payload)) return
       setMessage('')

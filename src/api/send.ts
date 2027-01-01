@@ -160,13 +160,14 @@ export function videoRequest(p: VideoPayload): ApiRequest {
         phone: p.phone,
         video: p.file,
         video_url: p.fileUrl,
+        // Sent even with a video note: the server refuses the pair instead of posting the note in the chat.
+        as_group_status: p.as_group_status,
         ...(p.as_note
           ? { as_note: true }
           : {
               caption: p.caption,
               view_once: p.view_once,
               allow_reshare: p.allow_reshare,
-              as_group_status: p.as_group_status,
               gif_playback: p.gif_playback,
             }),
         ...mediaQualityFields(p.quality, p.compress),

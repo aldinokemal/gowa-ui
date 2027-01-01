@@ -9,6 +9,7 @@ import { MessageBubble } from '@/features/chat/message-view'
 import { SendAudioForm } from '@/features/send/audio-form'
 import { SendImageForm } from '@/features/send/image-form'
 import { SendTextForm } from '@/features/send/text-form'
+import { sameDraft } from '@/features/send/same-draft'
 import { useStatusPost } from '@/features/send/use-status-post'
 import { SendVideoForm } from '@/features/send/video-form'
 import { composeJid } from '@/lib/jid'
@@ -57,7 +58,7 @@ describe('group status', () => {
     expect(render(<SendAudioForm />, { group_status: true })).not.toContain(label)
   })
 
-  it('sends the flag with text, images and videos, and never with a video note', () => {
+  it('sends the flag with text, images and videos', () => {
     const payload = { phone: GROUP, as_group_status: true }
     expect(textRequest({ ...payload, message: 'hi' }).json).toMatchObject({ as_group_status: true })
     for (const request of [imageRequest(payload), videoRequest(payload)]) {
@@ -65,10 +66,21 @@ describe('group status', () => {
         as_group_status: true,
       })
     }
-    expect(
-      Object.fromEntries(formFields(videoRequest({ ...payload, as_note: true }).form ?? {})),
-    ).not.toHaveProperty('as_group_status')
+    // The server refuses this pair. Without the flag it would post the note in the chat.
+    const note = videoRequest({ ...payload, as_note: true }).form ?? {}
+    expect(Object.fromEntries(formFields(note))).toMatchObject({
+      as_group_status: true,
+      as_note: true,
+    })
     expect(textRequest({ phone: GROUP, message: 'hi' }).json).not.toHaveProperty('as_group_status')
+  })
+
+  it('leaves a draft alone when an older send finishes', () => {
+    const file = new File(['a'], 'a.png')
+    const sent = { phone: GROUP, file, caption: 'hi' }
+    expect(sameDraft(sent, { ...sent })).toBe(true)
+    expect(sameDraft(sent, { ...sent, file: new File(['a'], 'a.png') })).toBe(false)
+    expect(sameDraft(sent, { ...sent, phone: '628123' })).toBe(false)
   })
 
   it('asks about resharing again when the audience changes', () => {
@@ -78,6 +90,9 @@ describe('group status', () => {
         post.setAsGroupStatus(true)
         post.setAllowReshare(true)
       },
+      () => Object.assign(recipient, { phone: '120363000000002222@g.us' }),
+      () => undefined, // the reset settles before anyone can click again
+      (post: ReturnType<typeof useStatusPost>) => post.setAllowReshare(true),
       () => Object.assign(recipient, { phone: '', type: 'status' }),
     ]
     const seen: [statusPost: boolean, allowReshare: boolean][] = []
@@ -86,15 +101,23 @@ describe('group status', () => {
       const post = useStatusPost()
       const [step, setStep] = useState(0)
       seen.push([post.statusPost, post.allowReshare])
-      if (step < steps.length) {
-        steps[step](post)
+      const act = steps.at(step)
+      if (act) {
+        act(post)
         setStep(step + 1)
       }
       return null
     }
     render(<Probe />, { group_status: true })
-    expect(seen).toContainEqual([true, true])
-    expect(seen.at(-1)).toEqual([true, false])
+    // Another group keeps the status switch on, the own Status does not need it.
+    const settled = seen.filter((state, i) => String(state) !== String(seen[i - 1]))
+    expect(settled).toEqual([
+      [false, false],
+      [true, true],
+      [true, false],
+      [true, true],
+      [true, false],
+    ])
   })
 
   it('is labelled in a conversation', () => {

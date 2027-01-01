@@ -14,6 +14,7 @@ import { useRecipientJid, useRecipientStore } from '@/stores/recipient'
 import { ScheduleFields } from '@/features/send/schedule-fields'
 import { useScheduleDraft } from '@/features/send/use-schedule-draft'
 import { GroupStatusSwitch } from '@/features/send/group-status-switch'
+import { sameDraft } from '@/features/send/same-draft'
 import { useStatusPost } from '@/features/send/use-status-post'
 
 export function SendVideoForm() {
@@ -41,15 +42,16 @@ export function SendVideoForm() {
   const { draft, patch, reset: resetSchedule } = useScheduleDraft()
 
   const mutation = useActionMutation(sendVideo, {
-    successMessage: (r) =>
+    successMessage: (r, sent) =>
       r.schedule_id
         ? r.status
-        : asNote
+        : sent.as_note
           ? 'Video note sent'
-          : asGroupStatus
+          : sent.as_group_status
             ? 'Group status posted'
             : 'Video sent',
-    onSuccess: () => {
+    onSuccess: (_result, sent) => {
+      if (!sameDraft(sent, payload)) return
       setSource({ url: '' })
       setCaption('')
       setAsNote(false)
