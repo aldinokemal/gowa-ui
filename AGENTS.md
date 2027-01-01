@@ -24,6 +24,11 @@ Use the matching `/app/info` flags for `profile_about`, `group_membership_settin
 outside text statuses. An empty vote array withdraws a vote, so require an explicit
 withdrawal. Confirm the account and chat before deleting history.
 
+Offer **Post as group status** only for a group recipient when `/app/info` reports
+`group_status: true`. Older servers ignore `as_group_status` and send an ordinary
+message to the group. Never combine it with a reply, View once or a video note.
+Stored statuses carry `is_group_status` in `context_metadata`.
+
 Show chat notification actions only with `chat_mute: true`. The chat list
 does not report mute state. Offer both mute and unmute. Zero seconds means
 permanent mute, and unmute sends only `{"muted":false}`.
