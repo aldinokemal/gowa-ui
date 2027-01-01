@@ -51,7 +51,7 @@ function messageContext(message: MessageInfo): {
   is_group_status?: boolean
 } {
   try {
-    return JSON.parse(message.context_metadata || '{}')
+    return JSON.parse(message.context_metadata || '{}') ?? {}
   } catch {
     return {}
   }

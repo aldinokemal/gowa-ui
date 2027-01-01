@@ -84,7 +84,7 @@ describe('group status', () => {
     const bubble = (metadata?: string) =>
       render(<MessageBubble message={message(metadata)} deviceId="a" />)
     expect(bubble('{"is_group_status":true}')).toContain('Group status')
-    for (const metadata of [undefined, 'broken', '{"replied_to_id":"2"}']) {
+    for (const metadata of [undefined, 'broken', 'null', '{"replied_to_id":"2"}']) {
       expect(bubble(metadata)).not.toContain('Group status')
     }
   })
