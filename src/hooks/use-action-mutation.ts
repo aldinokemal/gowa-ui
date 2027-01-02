@@ -10,7 +10,7 @@ import { toApiError } from '@/lib/api-error'
 export function useActionMutation<TData, TVars>(
   mutationFn: (vars: TVars) => Promise<TData>,
   options?: {
-    successMessage?: string | ((data: TData) => string)
+    successMessage?: string | ((data: TData, vars: TVars) => string)
     onSuccess?: (data: TData, vars: TVars) => void
   },
 ) {
@@ -19,7 +19,7 @@ export function useActionMutation<TData, TVars>(
     onSuccess: (data, vars) => {
       const message =
         typeof options?.successMessage === 'function'
-          ? options.successMessage(data)
+          ? options.successMessage(data, vars)
           : (options?.successMessage ?? 'Done')
       toast.success(message)
       options?.onSuccess?.(data, vars)

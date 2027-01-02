@@ -25,6 +25,11 @@ export function composeJid(phone: string, type: RecipientType): string {
   return `${trimmed}${JID_TYPES[type]}`
 }
 
+export function isNewsletter(phone: string, type: RecipientType): boolean {
+  const jid = composeJid(phone, type)
+  return jid ? jid.endsWith(JID_TYPES.newsletter) : type === 'newsletter'
+}
+
 export function isStatus(type: RecipientType): boolean {
   return type === 'status'
 }

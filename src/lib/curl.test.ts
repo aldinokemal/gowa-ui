@@ -4,8 +4,8 @@ import { shellQuote, toCurl } from './curl'
 
 const base = {
   baseUrl: 'http://localhost:3000',
-  username: 'admin',
-  password: 's3cr3t',
+  username: 'test-user',
+  password: 'test-password',
   deviceId: null,
   revealSecrets: true,
 }
@@ -31,11 +31,14 @@ describe('shellQuote', () => {
 })
 
 describe('toCurl', () => {
-  it('renders method, url, auth and a json body indented under -d', () => {
-    expect(toCurl(textRequest, base)).toBe(
+  const connections = [base, { ...base, username: 'other-user', password: 'other test password' }]
+
+  it.each(connections)('renders the URL, auth for $username and indented JSON', (options) => {
+    const credentials = `${options.username}:${options.password}`
+    expect(toCurl(textRequest, options)).toBe(
       [
         "curl -X POST 'http://localhost:3000/send/message' \\",
-        "  -u 'admin:s3cr3t' \\",
+        `  -u '${credentials}' \\`,
         "  -H 'Content-Type: application/json' \\",
         "  -d '{",
         '    "phone": "628123@s.whatsapp.net",',
@@ -45,10 +48,10 @@ describe('toCurl', () => {
     )
   })
 
-  it('masks the password unless secrets are revealed', () => {
-    const masked = toCurl(textRequest, { ...base, revealSecrets: false })
-    expect(masked).toContain("-u 'admin:••••••••'")
-    expect(masked).not.toContain('s3cr3t')
+  it.each(connections)('masks the password for $username unless revealed', (options) => {
+    const masked = toCurl(textRequest, { ...options, revealSecrets: false })
+    expect(masked).toContain(`-u '${options.username}:••••••••'`)
+    expect(masked).not.toContain(options.password)
   })
 
   it('omits auth entirely when no credentials are configured', () => {

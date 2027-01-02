@@ -33,7 +33,9 @@ import {
 } from '@/components/ui/select'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { DeviceGuard, useSelectedDevice } from '@/hooks/use-device-guard'
+import { isNewsletter } from '@/lib/jid'
 import { cn } from '@/lib/utils'
+import { useRecipientStore } from '@/stores/recipient'
 import { RecipientBar } from '@/features/messaging/recipient-bar'
 import { SendTextForm } from '@/features/send/text-form'
 import { SendImageForm } from '@/features/send/image-form'
@@ -214,7 +216,10 @@ const messageActions = [
 ]
 
 function ActPanel() {
-  const canVote = useAppInfo().data?.poll_vote
+  const newsletter = useRecipientStore(({ recipient }) =>
+    isNewsletter(recipient.phone, recipient.type),
+  )
+  const canVote = useAppInfo().data?.poll_vote && !newsletter
   const actions = messageActions.filter((item) => item.value !== 'poll_vote' || canVote)
   const [messageId, setMessageId] = useState('')
   const [action, setAction] = useState('react')

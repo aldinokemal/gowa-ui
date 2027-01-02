@@ -60,9 +60,10 @@ function MessageActionForm({
     },
   )
 
+  const disabled = !messageId.trim() || !jid || !extraValid
   const onSubmit = (event: FormEvent) => {
     event.preventDefault()
-    mutation.mutate(submission)
+    if (!disabled && !mutation.isPending) mutation.mutate(submission)
   }
 
   return (
@@ -71,7 +72,7 @@ function MessageActionForm({
       <FormActions
         submitLabel={submitLabel}
         pending={mutation.isPending}
-        disabled={!messageId.trim() || !jid || !extraValid}
+        disabled={disabled}
         request={submission.request}
       />
       {mutation.isSuccess && <ResultPanel result={mutation.data} />}
@@ -137,22 +138,34 @@ export function PollVoteForm({ messageId }: MessageActionProps) {
 
 export function ReactForm({ messageId }: MessageActionProps) {
   const [emoji, setEmoji] = useState('')
+  const [remove, setRemove] = useState(false)
   return (
     <MessageActionForm
       messageId={messageId}
-      submitLabel="Send reaction"
-      successMessage="Reaction sent"
-      extraValid={emoji.trim().length > 0}
-      request={(id, phone) => reactRequest(id, { phone, emoji })}
+      submitLabel={remove ? 'Remove reaction' : 'Send reaction'}
+      successMessage={remove ? 'Reaction removed' : 'Reaction sent'}
+      extraValid={remove || emoji.trim().length > 0}
+      request={(id, phone) => reactRequest(id, { phone, emoji: remove ? '' : emoji.trim() })}
+      onSuccess={() => setRemove(false)}
     >
       <div className="flex flex-col gap-2">
-        <Label>Emoji</Label>
+        <Label htmlFor="reaction-emoji">Emoji</Label>
         <Input
+          id="reaction-emoji"
           value={emoji}
           onChange={(event) => setEmoji(event.target.value)}
-          placeholder="👍 (empty removes the reaction)"
+          placeholder="👍"
+          disabled={remove}
         />
       </div>
+      <label className="flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          checked={remove}
+          onChange={(event) => setRemove(event.target.checked)}
+        />
+        Remove my reaction
+      </label>
     </MessageActionForm>
   )
 }

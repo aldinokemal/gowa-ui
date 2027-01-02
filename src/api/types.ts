@@ -59,6 +59,7 @@ export interface AppInfo {
   labels?: boolean
   status_styling?: boolean
   video_note?: boolean
+  group_status?: boolean
   custom_link_preview?: boolean
   /** v10: devices accept their own proxy. v9 silently drops proxy_url. */
   device_proxy?: boolean

@@ -11,7 +11,8 @@ import { useActionMutation } from '@/hooks/use-action-mutation'
 import { useRecipientJid } from '@/stores/recipient'
 import { ScheduleFields } from '@/features/send/schedule-fields'
 import { useScheduleDraft } from '@/features/send/use-schedule-draft'
-import { useAllowReshare } from '@/features/send/use-allow-reshare'
+import { GroupStatusSwitch } from '@/features/send/group-status-switch'
+import { useStatusPost } from '@/features/send/use-status-post'
 
 const statusFonts = new Map<string, CSSProperties>([
   ['system', { fontFamily: 'system-ui' }],
@@ -33,25 +34,36 @@ export function SendTextForm() {
   const [font, setFont] = useState('')
   const [message, setMessage] = useState('')
   const [replyId, setReplyId] = useState('')
-  const { statusRecipient, allowReshare, setAllowReshare } = useAllowReshare()
+  const {
+    statusPost,
+    canPostToGroup,
+    asGroupStatus,
+    setAsGroupStatus,
+    allowReshare,
+    setAllowReshare,
+  } = useStatusPost()
   const { draft, patch, reset: resetSchedule } = useScheduleDraft()
 
   const payload = {
     phone: jid,
     message,
-    reply_message_id: replyId || undefined,
+    // A status cannot quote a message.
+    reply_message_id: (!asGroupStatus && replyId) || undefined,
     allow_reshare: allowReshare || undefined,
-    ...(statusRecipient && styling && { ...colors, font }),
+    as_group_status: asGroupStatus || undefined,
+    ...(statusPost && styling && { ...colors, font }),
     ...draft,
   }
 
   const mutation = useActionMutation(sendText, {
-    successMessage: (r) => (r.schedule_id ? r.status : 'Message sent'),
+    successMessage: (r, sent) =>
+      r.schedule_id ? r.status : sent.as_group_status ? 'Group status posted' : 'Message sent',
     onSuccess: (_result, sent) => {
       if (JSON.stringify(sent) !== JSON.stringify(payload)) return
       setMessage('')
       setReplyId('')
       setAllowReshare(false)
+      setAsGroupStatus(false)
       setColors(null)
       setFont('')
       resetSchedule()
@@ -75,21 +87,26 @@ export function SendTextForm() {
           required
         />
       </div>
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="text-reply">Reply to message ID (optional)</Label>
-        <Input
-          id="text-reply"
-          value={replyId}
-          onChange={(event) => setReplyId(event.target.value)}
-        />
-      </div>
-      {statusRecipient && (
+      {!asGroupStatus && (
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="text-reply">Reply to message ID (optional)</Label>
+          <Input
+            id="text-reply"
+            value={replyId}
+            onChange={(event) => setReplyId(event.target.value)}
+          />
+        </div>
+      )}
+      {canPostToGroup && (
+        <GroupStatusSwitch checked={asGroupStatus} onCheckedChange={setAsGroupStatus} />
+      )}
+      {statusPost && (
         <label className="flex items-center gap-2 text-sm">
           <Switch checked={allowReshare} onCheckedChange={setAllowReshare} />
           Allow resharing
         </label>
       )}
-      {statusRecipient && styling && (
+      {statusPost && styling && (
         <fieldset className="flex flex-wrap items-end gap-4">
           <legend className="mb-2 text-sm font-medium">Status style</legend>
           <label className="flex h-8 items-center gap-2 text-sm">
@@ -166,7 +183,7 @@ export function SendTextForm() {
       )}
       <ScheduleFields draft={draft} patch={patch} />
       <FormActions
-        submitLabel="Send message"
+        submitLabel={asGroupStatus ? 'Post group status' : 'Send message'}
         pending={mutation.isPending}
         disabled={!jid}
         request={textRequest(payload)}
