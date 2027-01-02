@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it, vi } from 'vitest'
 import { reactRequest } from '@/api/message'
-import { ReactForm } from './message-forms'
+import { DeleteForm, ReactForm } from './message-forms'
 
 vi.mock('@/stores/recipient', () => ({ useRecipientJid: () => '123@newsletter' }))
 vi.mock('@/lib/url', async (importOriginal) => ({
@@ -23,4 +23,14 @@ it('requires an explicit choice to remove a reaction when the emoji is empty', (
     path: '/message/post/reaction',
     json: { phone: '123@newsletter', emoji: '' },
   })
+})
+
+it('does not promise to remove the message for the recipient', () => {
+  const form = renderToStaticMarkup(
+    <QueryClientProvider client={new QueryClient()}>
+      <DeleteForm messageId="ABC" />
+    </QueryClientProvider>,
+  )
+  expect(form).toContain('Delete for me')
+  expect(form).not.toContain('everyone')
 })
